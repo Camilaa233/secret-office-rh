@@ -1,0 +1,20 @@
+# The Secret Office — RH Christmas Experience 2026
+
+Amigo secreto do RH do Grupo Dona Deôla: escritório 3D, personagem personalizável, curiosidades, sugestões de presentes, sorteio seguro, correio anônimo e área da organização.
+
+## Como funciona
+- `servidor.js`: servidor Node (sem framework). Entrega o site e a API. Todas as regras de segurança ficam aqui.
+- `sorteio.js`: algoritmo do sorteio (aleatoriedade segura, sem auto-sorteio, com restrições opcionais).
+- `banco/`: criação das tabelas `so_*` (aplicada sozinha quando o site sobe).
+- `public/`: o site. `js/boneco.js` (personagem), `js/escritorio.js` (cenário), `js/materiais.js` (catálogo de materiais PBR), `js/cenarios.js` (camarim e sala do sorteio).
+- `testes/`: testes do sorteio e da segurança. Rodar com `DATABASE_URL=... CODIGO_ADMIN=... npm test` (usa um banco de teste; apaga as tabelas `so_*`).
+
+## Variáveis
+- `DATABASE_URL`: banco PostgreSQL (injetada pela plataforma).
+- `CODIGO_ADMIN`: código usado uma única vez para criar a conta da organização.
+
+## Ativos 3D e créditos
+- `public/modelos/arvore.glb`: "Árvore de Natal", de Ju Designer (sketchfab.com/JuDesigner), licença CC BY 4.0. Versão reduzida e comprimida (109 MB → 1,6 MB) para a web.
+- `public/texturas/neve_*.jpg`: textura de neve enviada pela organização, reduzida para 1024 px.
+- Personagens, móveis, roupas e tecidos são gerados em código (geometria + texturas PBR procedurais).
+- Tipografia: Fraunces e Nunito (SIL Open Font License). Música: "Jingle Bells" (1857, domínio público), tocada por código.

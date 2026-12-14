@@ -1,0 +1,5 @@
+{
+  "tipo": "sistema",
+  "backend": { "pasta": ".", "porta": 3000 },
+  "banco": true
+}
