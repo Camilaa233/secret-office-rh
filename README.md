@@ -17,4 +17,5 @@ Amigo secreto do RH do Grupo Dona Deôla: escritório 3D, personagem personaliz�
 - `public/modelos/arvore.glb`: "Árvore de Natal", de Ju Designer (sketchfab.com/JuDesigner), licença CC BY 4.0. Versão reduzida e comprimida (109 MB → 1,6 MB) para a web.
 - `public/texturas/neve_*.jpg`: textura de neve enviada pela organização, reduzida para 1024 px.
 - Personagens, móveis, roupas e tecidos são gerados em código (geometria + texturas PBR procedurais).
-- Tipografia: Fraunces e Nunito (SIL Open Font License). Música: "Jingle Bells" (1857, domínio público), tocada por código.
+- Tipografia: Fraunces e Nunito (SIL Open Font License). Música: arranjo próprio de "Jingle Bells" / "Bate o sino pequenino" (James Lord Pierpont, 1857, domínio público), com piano, caixinha de música, sinos, cordas e guizos sintetizados no navegador (`js/trilha.js`) e gravados uma vez num buffer em loop sem emenda. Nenhuma gravação de terceiros é usada.
+- Neve: `js/neve.js` (camada global, nunca reinicia entre telas) e neve vista pelas janelas do escritório (`js/escritorio.js`).

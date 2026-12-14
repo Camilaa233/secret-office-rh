@@ -55,12 +55,44 @@ export function criarEscritorio(palco) {
   peca(new THREE.TorusGeometry(2.25, 0.03, 8, 70).rotateX(Math.PI / 2), mat.tecido('la', COR.pinheiro, 8, 1), g, 0.5, 0.06, 0.9);
 
   // ----- janelas com cortinas -----
-  const ceu = (() => {
-    const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256);
-    gr.addColorStop(0, '#2c3350'); gr.addColorStop(0.45, '#8a5a6a'); gr.addColorStop(0.75, '#e79a62'); gr.addColorStop(1, '#f6cf8f'); x.fillStyle = gr; x.fillRect(0, 0, 64, 256);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  // Céu do entardecer visto pelas janelas, com neve caindo lá fora (textura animada, a mesma nas duas janelas).
+  const janelaNeve = (() => {
+    const L = 128, A = 188, c = document.createElement('canvas'); c.width = L; c.height = A; const x = c.getContext('2d');
+    const fundo = document.createElement('canvas'); fundo.width = L; fundo.height = A; const f = fundo.getContext('2d'), gr = f.createLinearGradient(0, 0, 0, A);
+    gr.addColorStop(0, '#2c3350'); gr.addColorStop(0.45, '#8a5a6a'); gr.addColorStop(0.75, '#e79a62'); gr.addColorStop(1, '#f6cf8f'); f.fillStyle = gr; f.fillRect(0, 0, L, A);
+    const altura = (i, base, amp, fase) => base - amp * (0.5 + 0.5 * Math.sin(i / L * 5.2 + fase)) - amp * 0.4 * Math.sin(i / L * 13 + fase * 2);
+    const colina = (base, amp, fase, c1, c2) => {
+      f.beginPath(); f.moveTo(0, A); for (let i = 0; i <= L; i += 4) f.lineTo(i, altura(i, base, amp, fase)); f.lineTo(L, A); f.closePath();
+      const g = f.createLinearGradient(0, base - amp * 1.4, 0, A); g.addColorStop(0, c1); g.addColorStop(1, c2); f.fillStyle = g; f.fill();
+    };
+    colina(A * 0.86, 7, 1.2, 'rgba(196,160,170,.55)', 'rgba(230,200,190,.6)'); // colina distante coberta de neve
+    for (const [px, s] of [[14, 1], [22, 0.7], [90, 0.9], [101, 1.2], [112, 0.75]]) { // pinheirinhos com neve no alto
+      const by = altura(px, A * 0.86, 7, 1.2) + 1;
+      f.fillStyle = 'rgba(84,70,86,.6)'; f.beginPath(); f.moveTo(px, by - 9 * s); f.lineTo(px - 3.2 * s, by); f.lineTo(px + 3.2 * s, by); f.fill();
+      f.fillStyle = 'rgba(246,232,226,.7)'; f.beginPath(); f.moveTo(px, by - 9 * s); f.lineTo(px - 1.3 * s, by - 5.5 * s); f.lineTo(px + 1.3 * s, by - 5.5 * s); f.fill();
+    }
+    colina(A * 0.93, 5, 3.1, '#f7e6d8', '#ecd2c0');
+    const ponto = document.createElement('canvas'); ponto.width = ponto.height = 8;
+    { const p = ponto.getContext('2d'), g = p.createRadialGradient(4, 4, 0, 4, 4, 4); g.addColorStop(0, 'rgba(255,248,240,1)'); g.addColorStop(0.5, 'rgba(255,248,240,.55)'); g.addColorStop(1, 'rgba(255,248,240,0)'); p.fillStyle = g; p.fillRect(0, 0, 8, 8); }
+    const fl = Array.from({ length: 90 }, () => { const z = Math.random(); return { x: Math.random() * L, y: Math.random() * A, z, t: 1.2 + z * z * 3.2, v: 7 + z * z * 34, a: 0.45 + z * 0.5, f: 0.4 + Math.random(), fa: Math.random() * 6 }; }).sort((p, q) => p.z - q.z);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    let acum = 0, tt = 0;
+    function desenhar(dt, red) {
+      tt += dt; const vel = red ? 0.25 : 1, vento = (5 + 4 * Math.sin(tt * 0.21) + 3 * Math.sin(tt * 0.53 + 1)) * vel;
+      x.drawImage(fundo, 0, 0);
+      for (const p of fl) {
+        p.y += p.v * vel * dt; p.x += vento * (0.4 + p.z) * dt;
+        if (p.y > A + 3) { p.y = -3; p.x = Math.random() * L; }
+        if (p.x > L + 3) p.x -= L + 6; else if (p.x < -3) p.x += L + 6;
+        const sx = p.x + Math.sin(tt * p.f + p.fa) * (1 + p.z * 2) * (red ? 0.3 : 1);
+        x.globalAlpha = p.a; x.drawImage(ponto, sx - p.t / 2, p.y - p.t / 2, p.t, p.t);
+      }
+      x.globalAlpha = 1; tex.needsUpdate = true;
+    }
+    desenhar(0, true);
+    return { tex, atualizar(dt, red) { acum += dt; if (acum < 1 / 30) return; desenhar(acum, red); acum = 0; } };
   })();
-  const matCeu = new THREE.MeshBasicMaterial({ map: ceu, toneMapped: false });
+  const matCeu = new THREE.MeshBasicMaterial({ map: janelaNeve.tex, toneMapped: false });
   const linho = mat.tecido('linho', '#eadfca', 3, 4), neve = (() => {
     const tl = new THREE.TextureLoader(), cor = tl.load('/texturas/neve_cor.jpg'), rug = tl.load('/texturas/neve_rug.jpg'); cor.colorSpace = THREE.SRGBColorSpace;
     return new THREE.MeshStandardMaterial({ map: cor, roughnessMap: rug, bumpMap: rug, bumpScale: 0.6, roughness: 1 });
@@ -300,6 +332,7 @@ export function criarEscritorio(palco) {
       });
     },
     atualizar(t, dt, red) {
+      janelaNeve.atualizar(dt, red);
       for (const f of animar) f(t, dt, red);
       const pisca = luzesLigadas * (red ? 1 : 0.75 + 0.25 * Math.sin(t * 2.2)) * (festa > 0 ? 1 + Math.sin(t * 18) * 0.6 : 1);
       for (const m of piscas) m.emissiveIntensity = 2.6 * pisca;

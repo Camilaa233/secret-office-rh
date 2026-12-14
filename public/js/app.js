@@ -5,7 +5,8 @@ import { criarPalco, prefs } from './palco.js';
 import { criarEscritorio } from './escritorio.js';
 import { criarCamarim, criarSalaSorteio } from './cenarios.js';
 import { criarBoneco, PADRAO, OPCOES } from './boneco.js';
-import { som } from './audio.js';
+import { som, montarControleSom } from './audio.js';
+import { criarNeve } from './neve.js';
 import { $, $$, esc, reais, api, avisar, painel, limparTelas, aoEnviar, confirmar, icone } from './nucleo.js';
 import { abrirCamarim } from './camarim.js';
 import { abrirAdmin } from './admin.js';
@@ -59,7 +60,23 @@ function vistaGeral(qual = 'geral') {
   const [p, a] = ctx.esc3d.vistas[qual], asp = innerWidth / innerHeight, k = asp < 1.25 ? Math.min(2.3, 1.25 / asp) : 1;
   return [a.clone().add(p.clone().sub(a).multiplyScalar(k)), a.clone()];
 }
+// Neve de cada ambiente: densidade, cor da luz e quanto ela some sobre o interior (máscara).
+const AMBIENTE_NEVE = {
+  abertura: { densidade: 1, mascara: 0.35, tom: '#fff3e6', brilho: 1 },
+  escritorio: { densidade: 0.8, mascara: 0.62, tom: '#fff1df', brilho: 1 },
+  noite: { densidade: 0.8, mascara: 0.62, tom: '#d4e0ff', brilho: 0.8 },
+  camarim: { densidade: 0.22, mascara: 0.9, tom: '#fff0dc', brilho: 0.9 },
+  sorteio: { densidade: 0.14, mascara: 0.75, tom: '#ffd9a0', brilho: 0.7 },
+  sem3d: { densidade: 0.9, mascara: 0, tom: '#ffffff', brilho: 1 },
+};
+function neveDaCena(nome) {
+  if (!ctx.neve) return;
+  if (!ctx.palco) return ctx.neve.ambiente(AMBIENTE_NEVE.sem3d);
+  ctx.neve.ambiente(nome === 'escritorio' && ctx.noite ? AMBIENTE_NEVE.noite : AMBIENTE_NEVE[nome] || AMBIENTE_NEVE.escritorio);
+}
 function mostrarCena(nome) {
+  document.body.dataset.cena = nome; neveDaCena(nome);
+  if (nome !== 'sorteio') som.abaixarMusica(false);
   if (!ctx.palco) return;
   ctx.cena = nome; ctx.esc3d.grupo.visible = nome === 'escritorio'; ctx.camarim.grupo.visible = nome === 'camarim'; ctx.sala.grupo.visible = nome === 'sorteio';
   ctx.palco.scene.background.set(nome === 'sorteio' ? '#0f1512' : nome === 'camarim' ? '#6f5d52' : '#7d6a5e');
@@ -91,13 +108,14 @@ function retrato(avatar, tipo = 'corpo', w = 320, h = 400) {
 async function recarregar() {
   ctx.estado = await api('GET', '/api/estado');
   const e = ctx.estado;
+  if (e.eu) som.usuario(e.eu.id);
   if (e.eu && ctx.esc3d) ctx.esc3d.definirPessoas([{ ...e.eu, eu: true }, ...e.colegas].filter((p) => p.eu || p.avatar));
   return e;
 }
 
 // ---------- abertura cinematográfica ----------
 async function abertura() {
-  bloqueado = true; ui.replaceChildren(); limparTelas();
+  bloqueado = true; ui.replaceChildren(); limparTelas(); if (ctx.palco) ctx.neve?.ambiente(AMBIENTE_NEVE.abertura);
   const el = document.createElement('div'); el.className = 'abertura';
   el.innerHTML = `<button class="pilula pular">Pular abertura</button><div class="meio"></div>`; $('#telas').append(el);
   let pulou = false; const fim = () => { if (pulou) return; pulou = true; lembrar.gravar('so_intro', '1'); el.remove(); document.body.classList.remove('escuro'); ctx.palco?.posicionar(...vistaGeral()); ctx.esc3d?.acenderLuzes(1); seguir(); };
@@ -196,7 +214,7 @@ const eu3d = () => ctx.esc3d?.pessoas.find((p) => p.eu)?.b;
 async function acionar(ponto, obj) {
   const id = ponto.id, e3 = ctx.esc3d;
   // surpresas do escritório
-  if (id === 'janela') { const n = e3.alternarNoite(); return avisar(n ? 'Boa noite, escritório.' : 'Bom dia, escritório!'); }
+  if (id === 'janela') { const n = e3.alternarNoite(); ctx.noite = n; neveDaCena('escritorio'); return avisar(n ? 'Boa noite, escritório.' : 'Bom dia, escritório!'); }
   if (id === 'luminaria') { e3.alternarLuminaria(); return som.efeito('clique'); }
   if (id === 'caneca') { eu3d()?.tocar('cafe'); return avisar(FRASES[Math.floor(Math.random() * FRASES.length)]); }
   if (id === 'croissant') { eu3d()?.tocar('cafe'); return avisar('Croissant fresquinho da Dona Deôla. Hmm!'); }
@@ -312,12 +330,14 @@ function painelRelogio() {
   tic(); timer = setInterval(tic, 1000);
 }
 function painelAjustes() {
-  const { el } = painel(`<p class="sub">Do seu jeito</p><h1>Som e ajustes</h1><label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="${som.volume}">
-    <label class="marcar"><input type="checkbox" id="mus" ${som.musicaLigada ? 'checked' : ''}> Música natalina (caixinha de música)</label>
+  const { el } = painel(`<p class="sub">Do seu jeito</p><h1>Som e ajustes</h1><label class="marcar"><input type="checkbox" id="mus" ${som.musicaLigada ? 'checked' : ''}> Música natalina</label>
+    <label for="volm">Volume da música</label><input id="volm" type="range" min="0" max="1" step="0.01" value="${som.volumeMusica}">
+    <label for="vol">Volume dos efeitos</label><input id="vol" type="range" min="0" max="1" step="0.05" value="${som.volume}">
     <label class="marcar"><input type="checkbox" id="red" ${prefs.reduzido ? 'checked' : ''}> Reduzir movimentos e animações</label>
     <div class="linha fim"><button class="btn claro mini" id="rever">Rever a abertura</button></div>`, { classe: 'estreita' });
   $('#vol', el).oninput = (ev) => { som.definirVolume(Number(ev.target.value)); }; $('#vol', el).onchange = () => som.efeito('clique');
   $('#mus', el).onchange = (ev) => { if (ev.target.checked !== som.musicaLigada) som.alternarMusica(); };
+  $('#volm', el).oninput = (ev) => { som.definirVolumeMusica(Number(ev.target.value)); $('#mus', el).checked = som.musicaLigada; };
   $('#red', el).onchange = (ev) => { prefs.reduzido = ev.target.checked; document.body.classList.toggle('calmo', ev.target.checked); };
   $('#rever', el).onclick = abertura;
 }
@@ -336,7 +356,7 @@ async function revelacao() {
   t.innerHTML = `<p class="frase">“Entre todas as pessoas deste escritório, alguém foi escolhido especialmente para você.”</p><button class="btn">Descobrir meu amigo secreto</button> <button class="pilula" id="depois" style="display:inline-flex;margin-left:8px">Agora não</button>`;
   $('#depois', t).onclick = hub;
   $('.btn', t).onclick = async () => {
-    let d; $('.btn', t).disabled = true;
+    let d; $('.btn', t).disabled = true; som.abaixarMusica(true);
     try { d = await api('GET', '/api/segredo'); } catch (e) { avisar(e.message, true); return hub(); } // o resultado já está gravado no servidor; a animação só revela
     t.innerHTML = '<button class="pilula" id="pular" style="display:inline-flex">Pular animação</button>'; let pulou = false; $('#pular', t).onclick = () => { pulou = true; };
     const u = sala.caixa.userData; som.efeito('tambor');
@@ -355,7 +375,7 @@ async function revelacao() {
     const r = document.createElement('div'); r.className = 'revelado';
     r.innerHTML = `${d.pessoa.curiosidades ? `<div class="envelopes">${d.pessoa.curiosidades.map((c, i) => `<div class="env virar" style="animation-delay:${i * 0.35}s"><div class="num">${i + 1}</div><p>${esc(c)}</p></div>`).join('')}</div>` : ''}
       <p class="frase" style="color:#f5ebdd;font-family:var(--titulo);font-style:italic;font-size:1.25rem;margin:0;text-shadow:0 2px 12px #000">“Agora você tem uma missão: surpreender alguém especial.”</p><button class="btn">Conhecer meu amigo secreto</button>`;
-    $('#telas').append(r); som.efeito('papel');
+    $('#telas').append(r); som.efeito('papel'); setTimeout(() => som.abaixarMusica(false), 2200);
     $('.btn', r).onclick = async () => { await recarregar(); cofre(false, d); };
   };
 }
@@ -432,8 +452,11 @@ function painelFoto() {
 
 // ---------- partida ----------
 (async () => {
-  document.body.classList.toggle('calmo', prefs.reduzido);
+  document.body.classList.toggle('calmo', prefs.reduzido); document.body.dataset.cena = 'escritorio';
+  try { ctx.neve = criarNeve($('#neve')); } catch (e) { console.error(e); }
+  som.preparar(); montarControleSom();
   try { iniciar3d(); } catch (e) { console.error(e); document.body.classList.add('sem3d'); ctx.palco = null; }
+  ctx.neve?.ambiente(ctx.palco ? AMBIENTE_NEVE.abertura : AMBIENTE_NEVE.sem3d, true);
   try { await recarregar(); } catch (e) { painel(`<h1>Não foi possível abrir o escritório</h1><p>${esc(e.message)}</p><div class="linha fim"><button class="btn" id="denovo">Tentar de novo</button></div>`, { semFechar: true, veu: false }); $('#denovo').onclick = () => location.reload(); return; }
   const convite = new URLSearchParams(location.hash.slice(1)).get('convite');
   if (convite) return telaConvite(convite);
