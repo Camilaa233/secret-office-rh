@@ -93,7 +93,7 @@ async function exigirPrazo() {
 // ---------- avatar: só aceita as chaves conhecidas ----------
 const CHAVES_AVATAR = ['pele', 'rosto', 'olhos', 'corOlhos', 'sobrancelha', 'nariz', 'boca', 'sardas', 'blush', 'batom', 'barba', 'corpo', 'altura',
   'cabelo', 'corCabelo', 'mechas', 'cima', 'corCima', 'estampaCima', 'baixo', 'corBaixo', 'estampaBaixo', 'pes', 'corPes',
-  'oculos', 'cabeca', 'pescoco', 'brincos', 'pose'];
+  'oculos', 'cabeca', 'pescoco', 'brincos', 'pose', 'avental', 'objeto', 'expressao', 'frase', 'relogio'];
 function limparAvatar(a) {
   if (!a || typeof a !== 'object') throw new Erro(400, 'Personagem inválido.');
   const limpo = {};
@@ -307,7 +307,7 @@ rota('GET', '/api/quem-sera', async ({ req }) => {
   if (!candidatos.length || todos.length < 2) return { vazio: true };
   const alvo = candidatos[randomInt(candidatos.length)];
   const outros = todos.filter((p) => p.id !== alvo.id).sort(() => randomInt(3) - 1).slice(0, 3);
-  const opcoes = [alvo, ...outros].map((p) => ({ id: p.id, nome: p.nome })).sort((a, b) => a.nome.localeCompare(b.nome));
+  const opcoes = [alvo, ...outros].map((p) => ({ id: p.id, nome: p.nome, avatar: p.avatar })).sort((a, b) => a.nome.localeCompare(b.nome));
   const rodada = randomUUID();
   rodadas.set(rodada, { alvo: alvo.id, de: eu.id, ate: Date.now() + 10 * 60_000 });
   if (rodadas.size > 500) for (const [k, v] of rodadas) if (v.ate < Date.now()) rodadas.delete(k);
@@ -320,6 +320,51 @@ rota('POST', '/api/quem-sera', async ({ req, corpo }) => {
   rodadas.delete(corpo.rodada);
   const [p] = await q('select nome, avatar from so_participante where id = $1', [r.alvo]);
   return { acertou: corpo.palpite === r.alvo, pessoa: p };
+});
+
+// --- interações entre colegas (coração, presente virtual, dança, recado, aceno) ---
+const TIPOS_INTERACAO = ['coracao', 'presente', 'danca', 'aceno', 'cumprimento', 'abraco', 'recado', 'foto', 'brincadeira'];
+const ITENS = ['presente', 'cafe', 'croissant', 'biscoito', 'flor'];
+rota('POST', '/api/interacoes', async ({ req, corpo }) => {
+  limitar(req, 'interacao', 30);
+  const eu = await exigir(req);
+  if (!ehUuid(corpo.para) || corpo.para === eu.id) throw new Erro(400, 'Escolha um colega.');
+  if (!TIPOS_INTERACAO.includes(corpo.tipo)) throw new Erro(400, 'Interação desconhecida.');
+  const [p] = await q('select id from so_participante where id = $1 and primeiro_acesso_em is not null', [corpo.para]);
+  if (!p) throw new Erro(404, 'Essa pessoa ainda não entrou no escritório.');
+  const msg = corpo.tipo === 'recado' ? texto(corpo.texto, 200, true) : '';
+  const recentes = (await q(`select count(*)::int n from so_interacao where de = $1 and para = $2 and criado_em > now() - interval '1 minute'`, [eu.id, p.id]))[0].n;
+  if (recentes >= 6) throw new Erro(429, 'Calma! Espere um pouquinho antes de mandar mais.');
+  await q('insert into so_interacao (de, para, tipo, item, texto) values ($1,$2,$3,$4,$5)', [eu.id, p.id, corpo.tipo, ITENS.includes(corpo.item) ? corpo.item : '', msg]);
+  return { ok: true };
+});
+rota('GET', '/api/interacoes', async ({ req }) => {
+  const eu = await exigir(req);
+  const lista = await q(`select i.id, i.tipo, i.item, i.texto, i.lida, i.criado_em, p.id as de_id, p.nome as de_nome from so_interacao i join so_participante p on p.id = i.de
+    where i.para = $1 order by i.criado_em desc limit 40`, [eu.id]);
+  await q('update so_interacao set lida = true where para = $1 and not lida', [eu.id]);
+  return { lista };
+});
+// Brincadeira entre colegas: qual destas é a curiosidade da pessoa? (só com quem liberou as curiosidades para jogos)
+rota('GET', '/api/brincadeira/:id', async ({ req, params }) => {
+  const eu = await exigir(req);
+  if (!ehUuid(params.id) || params.id === eu.id) throw new Erro(404, 'Colega não encontrado.');
+  const [alvo] = await q('select id, nome, curiosidades, curiosidades_jogo from so_participante where id = $1', [params.id]);
+  if (!alvo || !alvo.curiosidades_jogo || !Array.isArray(alvo.curiosidades)) throw new Erro(409, 'Essa pessoa ainda não liberou curiosidades para brincadeiras.');
+  const outros = (await q('select curiosidades from so_participante where id <> $1 and curiosidades_jogo and curiosidades is not null', [alvo.id])).flatMap((r) => r.curiosidades || []);
+  if (outros.length < 2) throw new Erro(409, 'Ainda não há curiosidades suficientes de outras pessoas para a brincadeira.');
+  const certa = alvo.curiosidades[randomInt(alvo.curiosidades.length)];
+  const erradas = []; while (erradas.length < 2) { const c = outros[randomInt(outros.length)]; if (!erradas.includes(c) && c !== certa) erradas.push(c); if (outros.length < 3 && erradas.length === outros.length) break; }
+  const opcoes = [certa, ...erradas].sort(() => randomInt(3) - 1);
+  const rodada = randomUUID(); rodadas.set(rodada, { alvo: opcoes.indexOf(certa), de: eu.id, ate: Date.now() + 10 * 60_000 });
+  return { rodada, nome: alvo.nome, opcoes };
+});
+rota('POST', '/api/brincadeira', async ({ req, corpo }) => {
+  const eu = await exigir(req);
+  const r = rodadas.get(corpo.rodada);
+  if (!r || r.de !== eu.id) throw new Erro(404, 'Rodada encerrada. Comece outra.');
+  rodadas.delete(corpo.rodada);
+  return { acertou: Number(corpo.escolha) === r.alvo, certa: r.alvo };
 });
 
 // --- organização ---

@@ -139,6 +139,20 @@ test('quem será: a resposta só chega depois do palpite', async () => {
   assert.equal(typeof p.dados.acertou, 'boolean');
   assert.equal((await pessoas[0].c('POST', '/api/quem-sera', { rodada: r.dados.rodada, palpite: r.dados.opcoes[0].id })).status, 404);
 });
+test('interações: coração e recado chegam só para o destinatário; brincadeira não entrega a resposta antes', async () => {
+  const [a, b, c] = pessoas;
+  assert.equal((await a.c('POST', '/api/interacoes', { para: a.id, tipo: 'coracao' })).status, 400, 'não manda para si');
+  assert.equal((await a.c('POST', '/api/interacoes', { para: b.id, tipo: 'hackear' })).status, 400);
+  assert.equal((await a.c('POST', '/api/interacoes', { para: b.id, tipo: 'coracao' })).status, 200);
+  assert.equal((await a.c('POST', '/api/interacoes', { para: b.id, tipo: 'recado', texto: 'Bora um café?' })).status, 200);
+  const caixa = (await b.c('GET', '/api/interacoes')).dados.lista;
+  assert.equal(caixa.length, 2); assert.equal(caixa[0].de_nome, a.nome); assert.ok(caixa.some((i) => i.texto === 'Bora um café?'));
+  assert.equal((await c.c('GET', '/api/interacoes')).dados.lista.length, 0, 'outra pessoa não vê');
+  const r = await a.c('GET', '/api/brincadeira/' + b.id);
+  assert.equal(r.status, 200); assert.equal(r.dados.opcoes.length, 3); assert.ok(!('certa' in r.dados));
+  const res = await a.c('POST', '/api/brincadeira', { rodada: r.dados.rodada, escolha: 0 });
+  assert.equal(typeof res.dados.acertou, 'boolean');
+});
 test('pedido vindo de outro site é recusado', async () => {
   const r = await fetch(base + '/api/sair', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://site-malicioso.example' }, body: '{}' });
   assert.equal(r.status, 403);

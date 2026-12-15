@@ -9,6 +9,14 @@ Amigo secreto do RH do Grupo Dona Deôla: escritório 3D, personagem personaliz�
 - `public/`: o site. `js/boneco.js` (personagem), `js/escritorio.js` (cenário), `js/materiais.js` (catálogo de materiais PBR), `js/cenarios.js` (camarim e sala do sorteio).
 - `testes/`: testes do sorteio e da segurança. Rodar com `DATABASE_URL=... CODIGO_ADMIN=... npm test` (usa um banco de teste; apaga as tabelas `so_*`).
 
+## Personagens e escritório
+
+- Os sete personagens oficiais do RH (Márcia, Diego, Camila, Débora, João, Samyra e Wérica) são feitos em código em `public/js/boneco.js` e sempre aparecem no escritório. Quem tem login usa o visual que montou no camarim.
+- Cada um tem mesa com plaquinha e uma rotina própria (prancheta, café, notebook, uniformes, sistemas, currículos, benefícios).
+- Modos: festa, café, surpresa, fofoca, selfie (foto coletiva), descanso (depois de 90 s sem mexer) e visita.
+- Interações entre colegas (coração, presente, recado, dança, foto, brincadeira) ficam salvas em `so_interacao` e chegam para a outra pessoa na próxima atualização (a cada 25 s).
+- Visual com o design system Dona Deôla: fontes VTC Marsha e Wigrum, cores marrom, laranja, bege e creme, e o emblema no avental.
+
 ## Variáveis
 - `DATABASE_URL`: banco PostgreSQL (injetada pela plataforma).
 - `CODIGO_ADMIN`: código usado uma única vez para criar a conta da organização.

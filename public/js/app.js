@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { criarPalco, prefs } from './palco.js';
 import { criarEscritorio } from './escritorio.js';
 import { criarCamarim, criarSalaSorteio } from './cenarios.js';
-import { criarBoneco, PADRAO, OPCOES } from './boneco.js';
+import { criarBoneco, PADRAO, OPCOES, OFICIAIS, FRASES, avatarDe, oficialPorNome } from './boneco.js';
 import { som, montarControleSom } from './audio.js';
 import { criarNeve } from './neve.js';
 import { $, $$, esc, reais, api, avisar, painel, limparTelas, aoEnviar, confirmar, icone } from './nucleo.js';
@@ -14,7 +14,7 @@ import { abrirAdmin } from './admin.js';
 const ui = $('#ui'), rotulo = $('#rotulo');
 const lembrar = { ler: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, gravar: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } } };
 const espera = (ms) => new Promise((r) => setTimeout(r, prefs.reduzido ? Math.min(ms, 60) : ms));
-const FRASES = ['Em reunião desde 9h.', 'Movido a café e planilhas.', 'Mais uma vaga para ontem.', 'Até o Papai Noel precisa passar pelo processo seletivo.'];
+const FRASES_RH = ['Em reunião desde 9h.', 'Movido a café e planilhas.', 'Mais uma vaga para ontem.', 'Até o Papai Noel precisa passar pelo processo seletivo.'];
 
 const ctx = { estado: null, palco: null, esc3d: null, camarim: null, sala: null, cena: 'escritorio', boneco: null, recarregar, mostrarCena, retrato, hub, vistaGeral, tween };
 let destaque = null, bloqueado = true;
@@ -105,11 +105,22 @@ function retrato(avatar, tipo = 'corpo', w = 320, h = 400) {
 }
 
 // ---------- estado ----------
+// Elenco do escritório: os sete personagens oficiais do RH sempre presentes; quem já entrou aparece com o próprio visual.
+function montarElenco(e) {
+  const lista = [], usados = new Set();
+  for (const p of [{ ...e.eu, eu: true }, ...e.colegas]) {
+    const o = oficialPorNome(p.nome); if (o) usados.add(o.chave);
+    const av = avatarDe(p);
+    lista.push({ id: p.id, nome: p.nome, eu: !!p.eu, real: true, chave: o?.chave, cargo: o?.cargo || '', especial: o?.especial, avatar: av, fraseTexto: av.frase && av.frase !== 'nenhuma' ? FRASES[av.frase] : '' });
+  }
+  for (const o of OFICIAIS) if (!usados.has(o.chave)) lista.push({ id: 'oficial-' + o.chave, nome: o.nome, real: false, chave: o.chave, cargo: o.cargo, especial: o.especial, avatar: { ...PADRAO, ...o.avatar } });
+  return lista;
+}
 async function recarregar() {
   ctx.estado = await api('GET', '/api/estado');
   const e = ctx.estado;
   if (e.eu) som.usuario(e.eu.id);
-  if (e.eu && ctx.esc3d) ctx.esc3d.definirPessoas([{ ...e.eu, eu: true }, ...e.colegas].filter((p) => p.eu || p.avatar));
+  if (e.eu && ctx.esc3d) { const elenco = montarElenco(e), assinatura = JSON.stringify(elenco.map((p) => [p.id, p.avatar])); if (assinatura !== ctx.assinaturaElenco) { ctx.assinaturaElenco = assinatura; ctx.esc3d.definirPessoas(elenco); } }
   return e;
 }
 
@@ -194,14 +205,14 @@ async function integracao(passo) {
 function hub() {
   limparTelas(); mostrarCena('escritorio'); bloqueado = false; const e = ctx.estado, eu = e.eu;
   ctx.palco?.voar(...vistaGeral(), 1.2);
-  const itens = [['guarda-roupa', 'cabide', 'Personagem'], ['arvore', 'arvore', 'Presentes'], ['estante', 'livro', 'Curiosidades'], ['presentes', 'presente', 'Meu segredo', e.segredo.disponivel && !e.segredo.visto], ['correio', 'carta', 'Correio'], ['relogio', 'relogio', 'Contagem'], ['computador', 'pessoa', 'Perfil'], ['camera', 'camera', 'Foto'], ['porta', 'porta', 'Sair']];
+  const itens = [['guarda-roupa', 'cabide', 'Personagem'], ['arvore', 'arvore', 'Presentes'], ['estante', 'livro', 'Curiosidades'], ['presentes', 'presente', 'Meu segredo', e.segredo.disponivel && !e.segredo.visto], ['correio', 'carta', 'Correio'], ['relogio', 'relogio', 'Contagem'], ['computador', 'pessoa', 'Perfil'], ['camera', 'camera', 'Foto'], ['modos', 'estrela', 'Modos'], ['porta', 'porta', 'Sair']];
   if (!ctx.palco) {
     const { el } = painel(`<p class="sub">The Secret Office · RH 2026</p><h1>Olá, ${esc(eu.nome.split(' ')[0])}</h1><p class="pequeno">Seu aparelho não conseguiu abrir o escritório em 3D, então aqui está o menu direto. Tudo funciona do mesmo jeito.</p>
       <div class="menu-simples">${itens.filter(([id]) => id !== 'guarda-roupa' && id !== 'camera').map(([id, ic, n]) => `<button data-id="${id}">${icone[ic]}${n}</button>`).join('')}${eu.admin ? `<button data-id="admin">${icone.escudo}Organização</button>` : ''}</div>`, { semFechar: true, veu: false });
     el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-id]'); if (b) acionar({ id: b.dataset.id }); });
     return;
   }
-  ui.innerHTML = `<div class="topo"><div class="marca"><b>The Secret Office</b><span>RH · Natal 2026</span></div>
+  ui.innerHTML = `<div class="topo"><div class="marca"><img src="/marca/icone.png" alt=""><div><b>The Secret Office</b><span>Amigo Secreto RH · Dona Deôla</span></div></div>
     <div class="pilulas"><span class="pilula" style="cursor:default">Olá, ${esc(eu.nome.split(' ')[0])}</span>${eu.admin ? `<button class="pilula" data-id="admin">Organização</button>` : ''}<button class="pilula" data-id="ajustes" aria-label="Som e ajustes">Som e ajustes</button></div></div>
     <nav class="doca" aria-label="Menu do escritório">${itens.map(([id, ic, n, novo]) => `<button data-id="${id}" class="${novo ? 'novo' : ''}">${icone[ic]}${n}</button>`).join('')}</nav>`;
   ui.onclick = (ev) => { const b = ev.target.closest('[data-id]'); if (!b) return; som.efeito('clique'); const o = ctx.esc3d.pontos.find((p) => p.userData.ponto.id === b.dataset.id); acionar({ id: b.dataset.id }, o); };
@@ -216,11 +227,12 @@ async function acionar(ponto, obj) {
   // surpresas do escritório
   if (id === 'janela') { const n = e3.alternarNoite(); ctx.noite = n; neveDaCena('escritorio'); return avisar(n ? 'Boa noite, escritório.' : 'Bom dia, escritório!'); }
   if (id === 'luminaria') { e3.alternarLuminaria(); return som.efeito('clique'); }
-  if (id === 'caneca') { eu3d()?.tocar('cafe'); return avisar(FRASES[Math.floor(Math.random() * FRASES.length)]); }
+  if (id === 'caneca') { eu3d()?.tocar('cafe'); return avisar(FRASES_RH[Math.floor(Math.random() * FRASES_RH.length)]); }
   if (id === 'croissant') { eu3d()?.tocar('cafe'); return avisar('Croissant fresquinho da Dona Deôla. Hmm!'); }
   if (id === 'radio') { const on = som.alternarMusica(); return avisar(on ? 'Música natalina ligada.' : 'Música desligada.'); }
   if (id === 'sino') { som.efeito('sino'); e3.todosOlham(); return; }
-  if (id === 'pessoa') { ponto.pessoa && e3.pessoas.find((p) => p.id === ponto.pessoa.id)?.b.tocar('acenar'); eu3d()?.tocar('acenar'); return avisar(ponto.pessoa.eu ? 'Este é você. Que estilo!' : `Você acenou para ${ponto.pessoa.nome.split(' ')[0]}.`); }
+  if (id === 'pessoa') return ponto.pessoa.eu ? painelEu() : painelColega(ponto.pessoa);
+  if (id === 'modos') return painelModos();
   if (id === 'ajustes') return painelAjustes();
   if (id === 'admin') { ui.replaceChildren(); bloqueado = true; return abrirAdmin(ctx, voltar); }
   if (id === 'porta') { if (await confirmar('Sair do escritório?', 'Você poderá voltar quando quiser com seu usuário e senha.', 'Sair')) { await api('POST', '/api/sair'); await recarregar(); telaEntrada(); } return; }
@@ -254,11 +266,12 @@ async function painelQuemSera() {
   if (r.vazio) { avisar('Ainda não há curiosidades liberadas para o jogo.'); return painelCuriosidades({ aoFechar: voltar }); }
   const { el } = painel(`<p class="sub">Um jogo de adivinhação</p><h1>Quem será?</h1><p>Três curiosidades de alguém do escritório. Este jogo não tem relação com o sorteio.</p>
     <div class="envelopes">${r.curiosidades.map((c, i) => `<div class="env virar" style="animation-delay:${i * 0.2}s"><div class="num">${i + 1}</div><p>${esc(c)}</p></div>`).join('')}</div>
-    <div class="chips" id="op">${r.opcoes.map((o) => `<button data-id="${esc(o.id)}">${esc(o.nome)}</button>`).join('')}</div><div id="res" style="margin-top:1em"></div>`, { classe: 'larga', aoFechar: voltar });
+    <p class="pequeno">Quem é? Os personagens estão escondidos: escolha uma silhueta.</p><div class="silhuetas" id="op">${r.opcoes.map((o) => `<button data-id="${esc(o.id)}"><img alt="" src="${retrato(avatarDe(o), 'corpo', 160, 200)}"><span>${esc(o.nome.split(' ')[0])}</span></button>`).join('')}</div><div id="res" style="margin-top:1em"></div>`, { classe: 'larga', aoFechar: voltar });
   $('#op', el).onclick = async (ev) => {
     const b = ev.target.closest('[data-id]'); if (!b) return; $$('#op button', el).forEach((x) => (x.disabled = true));
     try { const p = await api('POST', '/api/quem-sera', { rodada: r.rodada, palpite: b.dataset.id }); som.efeito(p.acertou ? 'magia' : 'clique');
-      $('#res', el).innerHTML = `<div class="carta-perfil"><div class="retrato"><img alt="" src="${retrato(p.pessoa.avatar)}"></div><div><p class="sub">${p.acertou ? 'Você acertou!' : 'Quase!'}</p><div class="faixa-nome">${esc(p.pessoa.nome)}</div><button class="btn verde" id="outra">Outra rodada</button></div></div>`;
+      const certo = r.opcoes.find((o) => o.nome === p.pessoa.nome); $$('#op button', el).forEach((x) => { x.classList.toggle('revelado', x.dataset.id === certo?.id); x.classList.toggle('errou', x === b && x.dataset.id !== certo?.id); });
+      $('#res', el).innerHTML = `<div class="carta-perfil"><div class="retrato"><img alt="" src="${retrato(avatarDe(p.pessoa))}"></div><div><p class="sub">${p.acertou ? 'Você acertou!' : 'Quase!'}</p><div class="faixa-nome">${esc(p.pessoa.nome)}</div><button class="btn verde" id="outra">Outra rodada</button></div></div>`;
       $('#outra', el).onclick = painelQuemSera;
     } catch (e) { avisar(e.message, true); }
   };
@@ -307,7 +320,7 @@ function painelPresentes({ cabecalho = '', semFechar = false, aoContinuar, aoFec
 
 // ---------- perfil, relógio, ajustes ----------
 function fichaPessoa(p, presentes) {
-  return `<div class="carta-perfil"><div class="retrato"><img alt="Personagem de ${esc(p.nome)}" src="${retrato(p.avatar)}"></div><div>
+  return `<div class="carta-perfil"><div class="retrato"><img alt="Personagem de ${esc(p.nome)}" src="${retrato(avatarDe(p))}"></div><div>
     <div class="faixa-nome segredo-nome">${esc(p.nome)}</div><h3>Três curiosidades</h3>
     ${p.curiosidades ? `<ul class="limpa">${p.curiosidades.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : '<p class="pequeno">Ainda não preenchidas.</p>'}
     <h3>Sugestões de presentes</h3>${presentes.length ? `<ul class="limpa">${presentes.map((x) => `<li><b>${esc(x.nome)}</b> · ${reais(x.valor)} ${x.adoraria ? '<span class="etiqueta ouro">Adoraria!</span>' : ''}<br><span class="pequeno">${esc([x.categoria, x.descricao, x.cor && 'cor ' + x.cor, x.tamanho && 'tam. ' + x.tamanho].filter(Boolean).join(' · '))}</span>${x.link ? ` <a class="pequeno" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">ver produto</a>` : ''}</li>`).join('')}</ul>` : '<p class="pequeno">Nenhuma sugestão cadastrada.</p>'}
@@ -317,6 +330,7 @@ function painelPerfil() {
   const e = ctx.estado; eu3d()?.tocar('acenar');
   const { el } = painel(`<p class="sub">Carta do participante</p>${fichaPessoa(e.eu, e.presentes)}
     <div class="linha fim"><button class="btn claro mini" data-id="estante">Editar curiosidades</button><button class="btn claro mini" data-id="arvore">Editar presentes</button><button class="btn mini" data-id="guarda-roupa">Trocar de roupa</button></div>
+    ${(ctx.recados || []).length ? `<h3>Recados e carinhos que você recebeu</h3><ul class="limpa">${ctx.recados.slice(0, 8).map((i) => `<li><b>${esc(i.de_nome.split(' ')[0])}</b> ${esc(NOME_TIPO[i.tipo] || '')}${i.tipo === 'recado' ? `: “${esc(i.texto)}”` : ''}</li>`).join('')}</ul>` : ''}
     <p class="pequeno">${e.evento.prazo_preenchimento ? `Você pode atualizar suas respostas até ${new Date(e.evento.prazo_preenchimento).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' })}.` : ''}</p>`, { classe: 'larga', aoFechar: voltar });
   el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-id]'); if (b) acionar({ id: b.dataset.id }); });
 }
@@ -366,7 +380,7 @@ async function revelacao() {
     som.efeito('magia'); const subir = tween(1.8, (k) => { u.tampa.position.set(-1.25 * k * k, 0.56 + 1.1 * Math.sin(k * Math.PI) - 0.5 * k * k, -0.7 * k); u.tampa.rotation.set(-0.5 * k, 0, 1.25 * k); sala.dentro.intensity = 60 * k; sala.feixe.material.opacity = 0.42 * k; });
     await espera(600); sala.soltarParticulas(); await subir;
     ctx.boneco?.descartar(); if (ctx.boneco) sala.grupo.remove(ctx.boneco.grupo);
-    const b = ctx.boneco = criarBoneco(d.pessoa.avatar || PADRAO); sala.grupo.add(b.grupo); b.grupo.position.set(0, 1.2, 0); b.grupo.scale.setScalar(0.01);
+    const b = ctx.boneco = criarBoneco(avatarDe(d.pessoa)); sala.grupo.add(b.grupo); b.grupo.position.set(0, 1.2, 0); b.grupo.scale.setScalar(0.01);
     palco.voar(...sala.vistas.revela, 2.0);
     await tween(1.6, (k) => { const s = 0.01 + 0.68 * (1 - Math.pow(1 - k, 3)); b.grupo.scale.setScalar(s); b.grupo.position.y = 1.2 + 0.62 * k; sala.feixe.material.opacity = 0.42 * (1 - k * 0.88); b.grupo.rotation.y = (1 - k) * Math.PI * 2; });
     b.tocar('comemorar'); som.efeito('sino');
@@ -434,21 +448,155 @@ function painelFoto() {
   const val = (id) => $(`#${id} [aria-pressed=true]`, el).dataset.v;
   $('#tirar', el).onclick = async () => {
     const { palco } = ctx, cenario = val('cen'), moldura = val('mol'); let b = null;
-    if (cenario === 'camarim') { mostrarCena('camarim'); b = criarBoneco({ ...(ctx.estado.eu.avatar || PADRAO), pose: val('pose') }); b.atualizar(0, 0, { reduzido: true }); ctx.camarim.grupo.add(b.grupo); palco.posicionar(...ctx.camarim.vista(0.12, 0)); }
+    if (cenario === 'camarim') { mostrarCena('camarim'); b = criarBoneco({ ...avatarDe(ctx.estado.eu), pose: val('pose') }); b.atualizar(0, 0, { reduzido: true }); ctx.camarim.grupo.add(b.grupo); palco.posicionar(...ctx.camarim.vista(0.12, 0)); }
     else { mostrarCena('escritorio'); palco.posicionar(...vistaGeral()); }
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const img = new Image(); img.src = palco.foto(); await img.decode();
     if (b) { ctx.camarim.grupo.remove(b.grupo); b.descartar(); } mostrarCena('escritorio'); palco.posicionar(...ctx.esc3d.foco(ctx.esc3d.pontos.find((p) => p.userData.ponto.id === 'camera')));
     const W = 1200, H = 1500, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), m = moldura === 'nenhuma' ? 0 : 70, base = moldura === 'polaroid' ? 250 : moldura === 'natal' ? 190 : 0;
-    x.fillStyle = moldura === 'natal' ? '#34483C' : '#fbf5ea'; x.fillRect(0, 0, W, H);
+    x.fillStyle = moldura === 'natal' ? '#643719' : '#fffcf8'; x.fillRect(0, 0, W, H);
     const aw = W - m * 2, ah = H - m - Math.max(m, base), k = Math.max(aw / img.width, ah / img.height), sw = aw / k, sh = ah / k;
     x.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, m, m, aw, ah);
-    if (moldura !== 'nenhuma') { x.strokeStyle = '#D5B47B'; x.lineWidth = 4; x.strokeRect(m - 12, m - 12, aw + 24, ah + 24); x.textAlign = 'center'; x.fillStyle = moldura === 'natal' ? '#F5EBDD' : '#34483C';
-      x.font = 'italic 600 64px Fraunces, Georgia, serif'; x.fillText('The Secret Office', W / 2, H - base + 92); x.font = '600 28px Nunito, sans-serif'; x.fillStyle = moldura === 'natal' ? '#D8BD8B' : '#86674F'; x.fillText('RH CHRISTMAS EXPERIENCE · 2026', W / 2, H - base + 142); }
+    if (moldura !== 'nenhuma') { x.strokeStyle = '#D5B47B'; x.lineWidth = 4; x.strokeRect(m - 12, m - 12, aw + 24, ah + 24); x.textAlign = 'center'; x.fillStyle = moldura === 'natal' ? '#F5EBDD' : '#643719';
+      x.font = '700 66px "VTC Marsha", "Arial Black", sans-serif'; x.fillText('THE SECRET OFFICE', W / 2, H - base + 92); x.font = '500 28px Wigrum, Arial, sans-serif'; x.fillStyle = moldura === 'natal' ? '#f9b487' : '#a84a14'; x.fillText('AMIGO SECRETO RH · DONA DEÔLA · 2026', W / 2, H - base + 142); }
     som.efeito('clique'); const url = c.toDataURL('image/png');
     $('#saida', el).innerHTML = `<img class="moldura-foto" alt="Sua foto" src="${url}" style="max-height:52vh"><div class="linha fim" style="justify-content:center;margin-top:.8em"><a class="btn verde" download="secret-office-2026.png" href="${url}">Salvar imagem (PNG)</a></div>`;
   };
 }
+
+
+// ---------- foto com moldura da marca (usada pela cabine, pela selfie coletiva e pela foto com um colega) ----------
+async function fotografar(titulo = 'THE SECRET OFFICE', W = 1600, H = 1100) {
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const img = new Image(); img.src = ctx.palco.foto(); await img.decode();
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), m = 60, base = 170;
+  x.fillStyle = '#643719'; x.fillRect(0, 0, W, H);
+  const aw = W - m * 2, ah = H - m - base, k = Math.max(aw / img.width, ah / img.height), sw = aw / k, sh = ah / k;
+  x.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, m, m, aw, ah);
+  x.strokeStyle = '#D5B47B'; x.lineWidth = 4; x.strokeRect(m - 12, m - 12, aw + 24, ah + 24);
+  x.textAlign = 'center'; x.fillStyle = '#F5EBDD'; x.font = '700 60px "VTC Marsha", "Arial Black", sans-serif'; x.fillText(titulo, W / 2, H - base + 88);
+  x.font = '500 26px Wigrum, Arial, sans-serif'; x.fillStyle = '#f9b487'; x.fillText('AMIGO SECRETO RH · DONA DEÔLA · NATAL 2026', W / 2, H - base + 132);
+  som.efeito('clique');
+  return c.toDataURL('image/png');
+}
+function mostrarFoto(url, titulo, nome) {
+  const { el } = painel(`<p class="sub">Foto do escritório</p><h1>${esc(titulo)}</h1><img class="moldura-foto" alt="Foto" src="${url}" style="width:100%;max-height:58vh;object-fit:contain"><div class="linha fim"><a class="btn verde" download="${esc(nome)}.png" href="${url}">Salvar imagem (PNG)</a></div>`, { classe: 'larga', aoFechar: voltar });
+  void el;
+}
+
+// ---------- modos coletivos ----------
+const MODOS = [
+  ['festa', 'Modo festa', 'Todos se reúnem perto da árvore e dançam juntos, com confete e luzes piscando.'],
+  ['cafe', 'Modo café', 'A equipe se encontra no cantinho do café para uma pausa.'],
+  ['surpresa', 'Modo surpresa', 'Seu personagem entrega um presente virtual para um colega.'],
+  ['fofoca', 'Modo fofoca', 'Dois colegas cochicham num canto... e os outros ficam desconfiados.'],
+  ['selfie', 'Modo selfie', 'Todo mundo se posiciona para uma foto coletiva, que você pode salvar.'],
+  ['descanso', 'Modo descanso', 'Todos tiram um cochilo nas mesas. Também acontece sozinho depois de um tempo sem mexer.'],
+  ['visita', 'Modo visita', 'Clique em qualquer colega no escritório para visitar a mesa e interagir.'],
+];
+function painelModos() {
+  const { el, fechar } = painel(`<p class="sub">Para animar o escritório</p><h1>Modos especiais</h1><div class="modos">${MODOS.map(([id, nome, txt]) => `<button data-modo="${id}"><b>${nome}</b><span>${txt}</span></button>`).join('')}</div>`, { classe: 'larga', aoFechar: voltar });
+  el.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-modo]'); if (!b) return; const id = b.dataset.modo; fechar();
+    const e3 = ctx.esc3d; if (!e3) return;
+    if (id === 'visita') return avisar('Clique em um colega no escritório para visitar e interagir.');
+    som.efeito(id === 'festa' ? 'magia' : 'clique');
+    if (id === 'festa') { ctx.palco.voar(new THREE.Vector3(1.5, 9, 9.5), new THREE.Vector3(-5.6, 1.0, -1.6), 2.4); }
+    if (id === 'cafe') ctx.palco.voar(new THREE.Vector3(13, 9, 7), new THREE.Vector3(5.2, 1.0, -3.4), 2.4);
+    if (id === 'fofoca') ctx.palco.voar(new THREE.Vector3(12.5, 7, 8), new THREE.Vector3(5.8, 1.1, -1.2), 2.4);
+    if (id === 'selfie') {
+      avisar('Todo mundo para a foto! Sorriam!');
+      ctx.palco.voar(new THREE.Vector3(0.6, 3.3, 12.4), new THREE.Vector3(0.6, 0.95, 4.4), 2.2);
+      await e3.modo('selfie'); const url = await fotografar('EQUIPE RH · NATAL 2026'); mostrarFoto(url, 'Selfie da equipe', 'selfie-equipe-rh-2026'); return;
+    }
+    if (id === 'surpresa') { const alvo = e3.pessoas.filter((p) => !p.eu)[Math.floor(Math.random() * (e3.pessoas.length - 1))]; e3.modo('surpresa', { para: alvo?.id }); if (alvo?.real) api('POST', '/api/interacoes', { para: alvo.id, tipo: 'presente', item: 'presente' }).catch(() => {}); avisar(`Você vai surpreender ${alvo?.nome.split(' ')[0]}!`); return; }
+    e3.modo(id);
+  });
+}
+
+// ---------- interações com colegas ----------
+const ITENS = { presente: ['Presente', 'presente'], cafe: ['Cafezinho', 'cafe'], croissant: ['Croissant', 'presente'], biscoito: ['Biscoito de Natal', 'presente'], flor: ['Flor', 'presente'] };
+const NOME_TIPO = { coracao: 'te mandou um coração', presente: 'te mandou um presente virtual', danca: 'te chamou para dançar', aceno: 'acenou para você', cumprimento: 'te cumprimentou', abraco: 'te mandou um abraço', recado: 'te deixou um recado', foto: 'tirou uma foto com você', brincadeira: 'brincou de adivinhar suas curiosidades' };
+function painelColega(p) {
+  const e3 = ctx.esc3d, eu = e3?.eu(), primeiro = p.nome.split(' ')[0];
+  e3?.pararPara(p.id); if (ctx.palco && e3) { const c = e3.pessoa(p.id); if (c) ctx.palco.voar(...e3.focoMesa(c), 1.1); }
+  const so = p.real ? '' : 'disabled title="Disponível quando a pessoa entrar no escritório"';
+  const { el, fechar } = painel(`<div class="carta-perfil"><div class="retrato"><img alt="" src="${retrato(p.avatar)}"></div><div>
+    <p class="sub">${esc(p.cargo || 'Equipe RH')}</p><div class="faixa-nome">${esc(p.nome)}</div>
+    ${p.real ? '' : `<p class="pequeno">${esc(primeiro)} ainda não entrou no escritório. Algumas interações ficam disponíveis quando entrar.</p>`}
+    <div class="acoes-colega">
+      <button data-a="acenar">Acenar</button><button data-a="cumprimentar">Cumprimentar</button><button data-a="abraco">Abraçar</button>
+      <button data-a="coracao" ${so}>Enviar coração</button><button data-a="dancar">Convidar para dançar</button><button data-a="foto">Tirar uma foto</button>
+      <button data-a="presente" ${so}>Enviar presente virtual</button><button data-a="mensagem" ${so}>Enviar recado</button><button data-a="brincadeira" ${so}>Brincadeira</button>
+      <button data-a="perfil">Ver perfil</button><button data-a="visitar">Visitar a mesa</button>
+    </div><div id="extra"></div></div></div>`, { classe: 'larga', aoFechar: voltar });
+  const enviar = (tipo, extra = {}) => p.real ? api('POST', '/api/interacoes', { para: p.id, tipo, ...extra }) : Promise.resolve();
+  el.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a, ex = $('#extra', el);
+    try {
+      if (['acenar', 'cumprimentar', 'abraco', 'coracao', 'dancar'].includes(a)) {
+        await enviar({ acenar: 'aceno', cumprimentar: 'cumprimento', abraco: 'abraco', coracao: 'coracao', dancar: 'danca' }[a]);
+        fechar(); e3?.interagir(a, eu?.id, p.id); avisar({ acenar: `Você acenou para ${primeiro}.`, cumprimentar: `Você foi cumprimentar ${primeiro}.`, abraco: `Abraço apertado em ${primeiro}!`, coracao: `Coração enviado para ${primeiro}! ♥`, dancar: `${primeiro} aceitou dançar com você!` }[a]);
+        if (ctx.palco) ctx.palco.voar(...vistaGeral(), 1.2); som.efeito(a === 'coracao' ? 'magia' : 'clique'); return;
+      }
+      if (a === 'presente') { ex.innerHTML = `<h3>Escolha o presente</h3><div class="chips">${Object.entries(ITENS).map(([k, [n]]) => `<button data-item="${k}">${n}</button>`).join('')}</div>`; return; }
+      if (a === 'mensagem') { ex.innerHTML = `<form><label for="rec">Recado para ${esc(primeiro)} (com o seu nome)</label><textarea id="rec" name="texto" maxlength="200" required placeholder="Bom dia! Bora um café?"></textarea><p class="erro" role="alert"></p><div class="linha fim"><button class="btn mini" type="submit">Enviar recado</button></div></form>`;
+        aoEnviar($('form', ex), async (d) => { await enviar('recado', { texto: d.texto }); fechar(); e3?.interagir('mensagem', eu?.id, p.id); avisar(`Recado enviado para ${primeiro}.`); }); return; }
+      if (a === 'perfil') { ex.innerHTML = `<h3>Perfil</h3><ul class="limpa"><li><b>Função:</b> ${esc(p.cargo || 'Equipe RH')}</li>${p.fraseTexto ? `<li><b>Frase:</b> “${esc(p.fraseTexto)}”</li>` : ''}<li><b>Look de hoje:</b> ${esc(OPCOES.cima[p.avatar.cima] || '')}${p.avatar.avental ? ' com avental Dona Deôla' : ''}</li></ul>`; return; }
+      if (a === 'visitar') { fechar(); if (ctx.palco && e3) { const c = e3.pessoa(p.id); setTimeout(() => ctx.palco.voar(...e3.focoMesa(c), 1.4), 60); avisar(`Você está visitando a mesa de ${primeiro}. Clique nos objetos ou em ${primeiro} de novo.`); } return; }
+      if (a === 'foto') {
+        fechar(); avisar(`Foto com ${primeiro}! Posicionando...`); await enviar('foto');
+        ctx.palco.voar(new THREE.Vector3(0.6, 2.8, 9.6), new THREE.Vector3(0.6, 1.15, 4.3), 2);
+        await e3.posar([eu.id, p.id]); const url = await fotografar(`EU E ${primeiro.toUpperCase()}`); mostrarFoto(url, `Foto com ${primeiro}`, `foto-com-${primeiro.toLowerCase()}`); return;
+      }
+      if (a === 'brincadeira') {
+        const r = await api('GET', '/api/brincadeira/' + p.id); e3?.interagir('brincadeira', eu?.id, p.id);
+        ex.innerHTML = `<h3>Qual destas é uma curiosidade de ${esc(primeiro)}?</h3><div class="opcoes-brinc">${r.opcoes.map((o, i) => `<button data-esc="${i}">${esc(o)}</button>`).join('')}</div><p id="resb"></p>`;
+        ex.querySelector('.opcoes-brinc').onclick = async (e2) => { const k = e2.target.closest('[data-esc]'); if (!k) return; const res = await api('POST', '/api/brincadeira', { rodada: r.rodada, escolha: Number(k.dataset.esc) }); $$('[data-esc]', ex).forEach((x) => { x.disabled = true; x.classList.toggle('certa', Number(x.dataset.esc) === res.certa); }); $('#resb', ex).textContent = res.acertou ? 'Acertou! Você conhece bem a equipe.' : 'Quase! A certa está destacada.'; som.efeito(res.acertou ? 'magia' : 'clique'); enviar('brincadeira').catch(() => {}); };
+        return;
+      }
+    } catch (err) { avisar(err.message, true); }
+  });
+  el.addEventListener('click', async (ev) => {
+    const it = ev.target.closest('[data-item]'); if (!it) return;
+    try { await enviar('presente', { item: it.dataset.item }); fechar(); e3?.interagir('presente', eu?.id, p.id, { item: ITENS[it.dataset.item][1] }); avisar(`${ITENS[it.dataset.item][0]} a caminho de ${primeiro}!`); if (ctx.palco) ctx.palco.voar(...vistaGeral(), 1.2); } catch (err) { avisar(err.message, true); }
+  });
+}
+function painelEu() {
+  const eu = ctx.esc3d?.eu(), b = eu?.b;
+  const { el, fechar } = painel(`<p class="sub">Seu personagem</p><h1>O que vamos fazer?</h1>
+    <h3>Animações</h3><div class="chips">${[['danca', 'Dançar'], ['acenar', 'Acenar'], ['rir', 'Rir'], ['comemorar', 'Comemorar'], ['beijo', 'Mandar beijo'], ['espreguicar', 'Espreguiçar']].map(([k, n]) => `<button data-anim="${k}">${n}</button>`).join('')}</div>
+    <h3>Expressão de agora</h3><div class="chips">${Object.entries(OPCOES.expressao).map(([k, n]) => `<button data-ex="${k}">${n}</button>`).join('')}</div>
+    <div class="linha fim"><button class="btn claro mini" data-id="guarda-roupa">Trocar de roupa</button></div>`, { classe: 'estreita', aoFechar: voltar });
+  el.addEventListener('click', (ev) => {
+    const a = ev.target.closest('[data-anim]'), x = ev.target.closest('[data-ex]'), g = ev.target.closest('[data-id]');
+    if (a && eu) { fechar(); if (a.dataset.anim === 'danca') eu.fazer([{ tipo: 'levantar' }, { tipo: 'expressar', e: 'rindo', seg: 8 }, { tipo: 'loop', loop: 'danca', dur: 8 }]); else eu.fazer([{ tipo: 'olhar', alvo: ctx.palco.camera.position.clone() }, { tipo: 'acao', nome: a.dataset.anim, dur: 2.6 }]); }
+    if (x && b) { b.expressar(x.dataset.ex, 6); som.efeito('clique'); }
+    if (g) { fechar(); acionar({ id: 'guarda-roupa' }, ctx.esc3d.pontos.find((p) => p.userData.ponto.id === 'guarda-roupa')); }
+  });
+}
+
+// ---------- o que chegou dos colegas (corações, presentes, recados) e o modo descanso ----------
+let vistos = null;
+async function verNovidades() {
+  if (!ctx.estado?.eu) return;
+  let r; try { r = await api('GET', '/api/interacoes'); } catch { return; }
+  ctx.recados = r.lista;
+  const novas = r.lista.filter((i) => !i.lida && (!vistos || !vistos.has(i.id)));
+  vistos = new Set(r.lista.map((i) => i.id));
+  for (const i of novas.slice(0, 3).reverse()) {
+    avisar(`${i.de_nome.split(' ')[0]} ${NOME_TIPO[i.tipo] || 'interagiu com você'}${i.tipo === 'recado' ? `: “${i.texto}”` : '!'}`);
+    const e3 = ctx.esc3d, eu = e3?.eu(); if (eu && ctx.cena === 'escritorio') e3.interagir('recebido', i.de_id, eu.id, { icone: i.tipo === 'coracao' ? 'coracao' : i.tipo === 'presente' ? 'presente' : 'exclamacao' });
+  }
+}
+let ultimoMovimento = performance.now();
+function acordou() { ultimoMovimento = performance.now(); if (ctx.esc3d?.modo === 'descanso') ctx.esc3d.acordar(); }
+for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(ev, acordou, { passive: true });
+setInterval(() => {
+  const e3 = ctx.esc3d;
+  if (e3 && ctx.cena === 'escritorio' && !$('#telas').children.length && e3.modo === 'livre' && performance.now() - ultimoMovimento > 90_000) e3.modo('descanso');
+}, 5000);
+setInterval(async () => { if (!ctx.estado?.eu || document.hidden) return; try { if (ctx.cena === 'escritorio') await recarregar(); } catch { /* sem conexão */ } verNovidades(); }, 25_000);
 
 // ---------- partida ----------
 (async () => {
@@ -462,4 +610,5 @@ function painelFoto() {
   if (convite) return telaConvite(convite);
   if (!lembrar.ler('so_intro')) return abertura();
   ctx.palco?.posicionar(...vistaGeral()); seguir();
+  setTimeout(verNovidades, 4000);
 })();
