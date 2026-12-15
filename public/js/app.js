@@ -11,7 +11,8 @@ import { criarNeve } from './neve.js';
 import { $, $$, esc, reais, api, avisar, painel, limparTelas, aoEnviar, confirmar, icone } from './nucleo.js';
 import { abrirCamarim } from './camarim.js';
 import { abrirAdmin } from './admin.js';
-import { emDemo, ligarDemo, desligarDemo } from './demo.js';
+import { emDemo, ligarDemo, desligarDemo, pessoasDemo, definirAlvoDemo } from './demo.js';
+import { painelFicticio } from './ficticio.js';
 import { criarJogo } from './salas.js';
 
 const ui = $('#ui'), rotulo = $('#rotulo');
@@ -171,9 +172,10 @@ function telaEntrada() {
     <p class="erro" role="alert"></p><div class="linha fim"><button class="btn" type="submit">Abre a porta, RH!</button></div></form>
     <p class="pequeno" style="margin-top:1em">Primeiro acesso? Use o link de convite enviado pela organização. Esqueceu a senha? Peça um novo convite.</p>
     ${ctx.estado.precisaConfigurar ? '<p><button class="link" id="cfg">Sou da organização: fazer a primeira configuração</button></p>' : ''}
-    <div class="teste-entrada"><b>Só quer conhecer?</b><span>Entre no modo teste, sem login. Os dados são de exemplo e nada fica salvo.</span><button class="btn claro" type="button" id="teste">Entrar sem login (teste)</button></div>
+    <div class="teste-entrada"><b>Só quer conhecer?</b><span>Entre no modo teste, sem login. Os dados são de exemplo e nada fica salvo.</span><button class="btn claro" type="button" id="teste">Entrar sem login (teste)</button><button class="btn" type="button" id="ficticio">Fazer um sorteio fictício</button></div>
     <p><button class="link" id="rever">Rever a abertura</button></p>`, { classe: 'estreita', semFechar: true, veu: false });
   $('#teste', el).onclick = async () => { ligarDemo(); avisar('Modo teste: os dados são de exemplo e nada é salvo.'); await entrar(); };
+  $('#ficticio', el).onclick = async () => { ligarDemo(); await entrar(); sorteioFicticio(); };
   aoEnviar($('form', el), async (d) => { await api('POST', '/api/entrar', d); await entrar(); });
   $('#cfg', el)?.addEventListener('click', telaConfigurar); $('#rever', el).onclick = abertura;
 }
@@ -222,7 +224,7 @@ async function integracao(passo) {
 function hub() {
   ctx.salaAtual = null; ctx.amb?.sair(); limparTelas(); mostrarCena('escritorio'); bloqueado = false; const e = ctx.estado, eu = e.eu;
   ctx.naEntrada = false; ctx.palco?.voar(...vistaGeral(), 1.2);
-  const itens = [...(ctx.palco ? [['mapa', 'porta', 'Explorar salas']] : []), ['guarda-roupa', 'cabide', 'Personagem'], ['arvore', 'arvore', 'Presentes'], ['estante', 'livro', 'Curiosidades'], ['presentes', 'presente', 'Meu segredo', e.segredo.disponivel && !e.segredo.visto], ['correio', 'carta', 'Correio'], ['relogio', 'relogio', 'Contagem'], ['computador', 'pessoa', 'Perfil'], ['camera', 'camera', 'Foto'], ['modos', 'estrela', 'Modos'], ['porta', 'porta', 'Sair']];
+  const itens = [...(emDemo() ? [['ficticio', 'estrela', 'Sorteio fictício', true]] : []), ...(ctx.palco ? [['mapa', 'porta', 'Explorar salas']] : []), ['guarda-roupa', 'cabide', 'Personagem'], ['arvore', 'arvore', 'Presentes'], ['estante', 'livro', 'Curiosidades'], ['presentes', 'presente', 'Meu segredo', e.segredo.disponivel && !e.segredo.visto], ['correio', 'carta', 'Correio'], ['relogio', 'relogio', 'Contagem'], ['computador', 'pessoa', 'Perfil'], ['camera', 'camera', 'Foto'], ['modos', 'estrela', 'Modos'], ['porta', 'porta', 'Sair']];
   if (!ctx.palco) {
     const { el } = painel(`<p class="sub">The Secret Office · RH 2026</p><h1>Olá, ${esc(eu.nome.split(' ')[0])}</h1><p class="pequeno">Seu aparelho não conseguiu abrir o escritório em 3D, então aqui está o menu direto. Tudo funciona do mesmo jeito.</p>
       <div class="menu-simples">${itens.filter(([id]) => id !== 'guarda-roupa' && id !== 'camera').map(([id, ic, n]) => `<button data-id="${id}">${icone[ic]}${n}</button>`).join('')}${eu.admin ? `<button data-id="admin">${icone.escudo}Organização</button>` : ''}</div>`, { semFechar: true, veu: false });
@@ -254,6 +256,7 @@ async function acionar(ponto, obj) {
   if (id === 'trem') { som.efeito('apito'); e3.apitar(); return avisar('Piuí! O trenzinho do RH passou entregando os presentes.'); }
   if (id === 'pessoa') return ponto.pessoa.eu ? painelEu() : painelColega(ponto.pessoa);
   if (id === 'vista') { ctx.naEntrada = !ctx.naEntrada; ctx.palco.voar(...vistaGeral(ctx.naEntrada ? 'entrada' : 'geral'), 2.2); const b = $('[data-id=vista]', ui); if (b) b.textContent = ctx.naEntrada ? 'Visão geral' : 'Vista da entrada'; return; }
+  if (id === 'ficticio') return sorteioFicticio();
   if (id === 'modos') return painelModos();
   if (id === 'ajustes') return painelAjustes();
   if (id === 'admin') { ui.replaceChildren(); bloqueado = true; return abrirAdmin(ctx, voltar); }
@@ -381,6 +384,11 @@ function painelAjustes() {
 }
 
 // ---------- sorteio e cofre ----------
+/** Modo teste: sorteia entre os personagens de exemplo e deixa o visitante abrir o próprio presente. */
+function sorteioFicticio() {
+  bloqueado = true; ui.replaceChildren();
+  painelFicticio({ pessoas: pessoasDemo(), eu: ctx.estado.eu.id, aoFechar: voltar, aoAbrir: async (id) => { definirAlvoDemo(id); await recarregar(); abrirSegredo(); } });
+}
 async function abrirSegredo() {
   const s = ctx.estado.segredo;
   if (!s.disponivel) { const { el } = painel(`<p class="sub">Presentes sob a árvore</p><h1>O sorteio ainda não aconteceu</h1><p>${ctx.estado.eu.participa ? 'Assim que a organização oficializar o sorteio, um presente especial vai aparecer aqui para você abrir.' : 'Você não está na lista de participantes deste sorteio.'}</p><div class="linha fim"><button class="btn verde" id="ok">Combinado</button></div>`, { classe: 'estreita', aoFechar: voltar }); $('#ok', el).onclick = voltar; return; }

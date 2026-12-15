@@ -33,6 +33,10 @@ const erro = (msg, status = 400) => { const e = new Error(msg); e.status = statu
 const colega = (id) => COLEGAS.find((c) => c[0] === id);
 const pub = (s, c) => ({ id: c[0], nome: c[1], avatar: s.avatares[c[0]] || null });
 
+/** Quem aparece no sorteio fictício do modo teste, e o resultado do visitante. */
+export const pessoasDemo = () => [{ id: EU.id, nome: 'Você' }, ...COLEGAS.map((c) => ({ id: c[0], nome: c[1] }))];
+export function definirAlvoDemo(id) { const s = ler(); s.alvo = id; s.visto = false; s.notas = ''; gravar(s); }
+
 /** Responde como o servidor responderia, mas com dados de exemplo. */
 export async function respostaDemo(metodo, caminho, corpo = {}) {
   await new Promise((r) => setTimeout(r, 120));

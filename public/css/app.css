@@ -309,3 +309,9 @@ body.calmo .som-global .som-barras i{animation:none!important}
 @media(max-width:620px){.missao{right:70px;padding:8px 12px 8px 8px}.missao p{font-size:.84rem}.marca span{display:none}}
 #rotulo b,.nome-revelado,.cartao .preco,.regra b{text-transform:uppercase}
 @media(max-width:640px){.nome-revelado{font-size:clamp(1.7rem,9vw,2.6rem)}.revelado .envelopes{gap:7px}.revelado .env{display:flex;align-items:center;gap:12px;text-align:left;padding:8px 14px;aspect-ratio:auto}.revelado .env .num{margin:0;flex:none;width:28px;height:28px}.revelado .env p{margin:0;font-size:.9rem;line-height:1.3}}
+/* sorteio fictício */
+.ficticio{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin:14px 0}
+.ficticio .par{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:12px;background:#efe3cb;min-width:0}
+.ficticio .par b,.ficticio .par em{flex:1;min-width:0;overflow-wrap:anywhere}.ficticio .par span{color:#b5541c;font-weight:700}
+.ficticio .par em{font-style:normal;text-align:right;opacity:.6}.ficticio .par.pronto{background:#dfe8d8}.ficticio .par.pronto em{opacity:1;font-weight:700;color:#2d5a3c}
+.teste-entrada .btn+.btn{margin-top:8px}

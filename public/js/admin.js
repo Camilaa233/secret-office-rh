@@ -1,5 +1,6 @@
 // Área da organização: separada do escritório. Nunca mostra quem tirou quem.
 import { $, $$, esc, api, avisar, limparTelas, aoEnviar, confirmar } from './nucleo.js';
+import { painelFicticio } from './ficticio.js';
 
 const local = (iso) => { if (!iso) return ''; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 export async function abrirAdmin(ctx, aoSair) {
@@ -15,7 +16,7 @@ export async function abrirAdmin(ctx, aoSair) {
     ? `<p><span class="etiqueta ouro">Oficializado</span> em ${new Date(ev.sorteado_em).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' })}. O resultado é definitivo e cada pessoa vê apenas o próprio.</p><p class="pequeno">Por segurança, esta área não mostra quem tirou quem.</p>`
     : `<p>O sorteio acontece uma única vez, para todos ao mesmo tempo, e não pode ser desfeito.</p>
        <ul class="limpa"><li>${ativos.length} participante(s) na lista${ativos.length < 2 ? ' — são necessários pelo menos 2' : ''}</li>${Object.entries({ acesso: 'ainda não acessaram', personagem: 'sem personagem', curiosidades: 'sem curiosidades', presentes: 'sem sugestões de presente' }).filter(([k]) => pend[k].length).map(([k, t]) => `<li>${pend[k].length} ${t}: <span class="pequeno">${esc(pend[k].map((p) => p.nome).join(', '))}</span></li>`).join('') || '<li>Nenhuma pendência. Tudo pronto!</li>'}</ul>
-       <div class="linha fim"><button class="btn" id="sortear" ${ativos.length < 2 ? 'disabled' : ''}>Oficializar o sorteio</button></div>`}</div></section>
+       <div class="linha fim"><button class="btn claro" id="ficticio">Testar com sorteio fictício</button><button class="btn" id="sortear" ${ativos.length < 2 ? 'disabled' : ''}>Oficializar o sorteio</button></div>`}</div></section>
   <section><div class="bloco"><h2>Participantes</h2>
     ${ev.sorteado ? '' : `<form id="novo" class="linha"><input name="nome" type="text" placeholder="Nome completo" maxlength="80" required style="flex:1;min-width:200px" aria-label="Nome da pessoa"><button class="btn verde mini" type="submit">Cadastrar e gerar convite</button></form><div id="convite"></div>`}
     ${ps.map((p) => `<div class="pessoa"><div><b>${esc(p.nome)}</b> ${p.admin ? '<span class="etiqueta">organização</span>' : ''} ${p.participa ? '' : '<span class="etiqueta verm">não participa</span>'}<br><span class="pequeno">usuário: ${esc(p.usuario)}${p.convite_pendente ? ' · convite pendente' : ''}</span></div>
@@ -37,6 +38,7 @@ export async function abrirAdmin(ctx, aoSair) {
   if ($('#novo', el)) aoEnviar($('#novo', el), async (f) => { const r = await api('POST', '/api/admin/participantes', { nome: f.nome }); mostrarConviteDepois = [r, f.nome]; await recarregar(); });
   aoEnviar($('#evento', el), async (f) => { await api('PUT', '/api/admin/evento', { ...f, data_revelacao: f.data_revelacao ? new Date(f.data_revelacao).toISOString() : null, prazo_preenchimento: f.prazo_preenchimento ? new Date(f.prazo_preenchimento).toISOString() : null }); avisar('Evento atualizado.'); await recarregar(); });
   if ($('#restr', el)) aoEnviar($('#restr', el), async (f) => { if (f.quem === f.nao) throw new Error('Escolha duas pessoas diferentes.'); await api('PUT', '/api/admin/restricoes', { lista: [...d.restricoes.map((r) => [r.quem, r.nao_tira]), [f.quem, f.nao]] }); await recarregar(); });
+  $('#ficticio', el)?.addEventListener('click', () => painelFicticio({ pessoas: ativos, restricoes: d.restricoes.map((r) => [r.quem, r.nao_tira]), aoFechar: recarregar }));
   $('#sortear', el)?.addEventListener('click', async () => {
     const txt = `Serão sorteadas ${ativos.length} pessoas. ${Object.values(pend).some((l) => l.length) ? 'Ainda há pendências de preenchimento (veja a lista). ' : ''}Depois de confirmar, o resultado é definitivo.`;
     if (await confirmar('Oficializar o sorteio?', txt, 'Sortear agora')) tentar(async () => { await api('POST', '/api/admin/sortear', { total: ativos.length }); avisar('Sorteio oficializado! Cada pessoa já pode abrir o seu presente.'); });
