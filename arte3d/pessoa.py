@@ -28,8 +28,8 @@ mCamisa = texturizar(mat('Camisa', '#ffffff', .85), 'sarja_cor.png', 'algodao_no
 mCalca = texturizar(mat('Calca', '#ffffff', .82), 'sarja_cor.png', 'sarja_normal.png', .7, tinta=lin('#6e3a24'))
 mAvental = texturizar(mat('Avental', '#ffffff', .68), 'sarja_cor.png', 'sarja_normal.png', .9, tinta=lin('#7d3f22'))
 mCostura = mat('Costura', '#c97a3e', .7); mOuro = mat('Ouro', '#d9a441', .25, 1); mSapato = mat('Sapato', '#4a2417', .28, Coat_Weight=.5); mArmacao = mat('Armacao', '#241611', .18, Coat_Weight=.6)
-mFios = texturizar(mat('Fios', '#ffffff', .36), 'fios_cor.png', 'fios_normal.png', .8, vcor=True); mEscuro = mat('Cilios', '#1d120d', .5); mSobr = mat('Sobrancelha', C['sobr'], .7); mBrinco = mat('Brinco', '#d9a441', .25, 1); mBarba = mat('Barba', '#2a1a13', .9); mBotao = mat('Botao', '#e9d6b8', .35)
-mOlho = texturizar(mat('Olho', '#ffffff', .08, Coat_Weight=1), 'olho.png'); mLente = mat('Lente', '#000000', .03, Alpha=.03); mLente.surface_render_method = 'BLENDED'; mBoca = mat('BocaInterna', '#5a1f1c', .6)
+mFios = texturizar(mat('Fios', '#ffffff', .36), 'fios_cor.png', 'fios_normal.png', .8, vcor=True); mEscuro = mat('Cilios', '#1d120d', .5); mSobr = mat('Sobrancelha', C['sobr'], .7); mBrinco = mat('Brinco', '#d9a441', .25, 1); mBarba = mat('Barba', '#3a251a', .7); mLinha = mat('CiliosBaixo', '#5a3322', .6); mBotao = mat('Botao', '#e9d6b8', .35)
+mOlho = texturizar(mat('Olho', '#ffffff', .25, Coat_Weight=.15), 'olho.png'); mLente = mat('Lente', '#000000', .03, Alpha=.03); mLente.surface_render_method = 'BLENDED'; mBoca = mat('BocaInterna', '#5a1f1c', .6)
 FSV = [set() for _ in P0]
 for f in pele.data.polygons:
     for v in f.vertices: FSV[v].add(int(fs[f.index]))
@@ -48,6 +48,7 @@ corpo_ref = p.recorte('ref', pele, range(len(pele.data.polygons)), mPele)[0]  # 
 BV = p.bvh([corpo_ref])
 
 exec(open('arte3d/rosto.py', encoding='utf8').read())
-exec(open('arte3d/cabelos.py', encoding='utf8').read())
+if os.environ.get('CARECA') != '1': exec(open('arte3d/cabelos.py', encoding='utf8').read())
+else: cabelo = None; mechas = []
 if modo != 'rosto': exec(open('arte3d/roupa.py', encoding='utf8').read())
 exec(open('arte3d/' + {'rosto': 'confere', 'acessorios': 'acessorios'}.get(modo, 'rig') + '.py', encoding='utf8').read())

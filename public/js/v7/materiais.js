@@ -55,7 +55,7 @@ export const verniz = (c, rug = .3, k = .5) => new THREE.MeshPhysicalMaterial({ 
 
 // ---------- pele: pintura do modelo + tom escolhido, sardas, bochechas e batom (em função da posição no rosto) ----------
 export function matPele(tomModelo, tom, a) {
-  const m = M({ vertexColors: true, roughness: .5 }), alvo = cor(tom), o = cor(tomModelo);
+  const m = M({ vertexColors: true, roughness: .5, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), alvo = cor(tom), o = cor(tomModelo);
   const u = { uSardas: { value: a.sardas ? 1 : 0 }, uSemBlush: { value: a.blush === false ? 1 : 0 }, uBatom: { value: a.batom ? 1 : 0 }, uPele: { value: o }, uCorte: { value: a.corte || -9 }, uR: { value: new THREE.Matrix4() } };
   m.color.setRGB(alvo.r / o.r, alvo.g / o.g, alvo.b / o.b); m.userData.u = u;
   m.onBeforeCompile = (s) => {

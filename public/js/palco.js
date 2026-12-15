@@ -67,7 +67,7 @@ export function criarPalco(canvas) {
         voo = { p0: camera.position.clone(), p1: pos.clone(), a0: alvo.clone(), a1: olhar.clone(), f0: camera.fov, f1: fovDe(olhar), t: 0, dur, fim: ok };
       });
     },
-    posicionar(pos, olhar) { camera.position.copy(pos); alvo.copy(olhar); camera.fov = fovDe(olhar); camera.updateProjectionMatrix(); voo = null; },
+    posicionar(pos, olhar) { camera.position.copy(pos); alvo.copy(olhar); camera.lookAt(alvo); camera.fov = fovDe(olhar); camera.updateProjectionMatrix(); voo = null; },
     ajustar,
     foto() { renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); return canvas.toDataURL('image/png'); },
     parar() { parado = true; },

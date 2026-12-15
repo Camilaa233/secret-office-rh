@@ -7,6 +7,7 @@ Amigo secreto do RH do Grupo Dona Deôla: escritório 3D, personagem personaliz�
 - `sorteio.js`: algoritmo do sorteio (aleatoriedade segura, sem auto-sorteio, com restrições opcionais).
 - `banco/`: criação das tabelas `so_*` (aplicada sozinha quando o site sobe).
 - `public/`: o site. `js/app.js` (telas e fluxo) e `js/v7/` (tudo o que é 3D): `sala.js` carrega os modelos, `boneco.js` monta e anima as pessoas, `materiais.js` pinta tecido, pele e cabelo, `escritorio.js` cuida do escritório vivo e `cenarios.js` do camarim e da sala do sorteio.
+- `js/salas.js` e `js/v7/ambientes.js`: a gincana. Sete salas além do RH, cada uma com uma missão, mapa do escritório, passaporte de selos e caça aos croissants dourados. O progresso fica no navegador, separado por pessoa; presentes, curiosidades, segredo e cartas continuam no banco, sem mudança de tabelas.
 - `arte3d/`: scripts do Blender que geram os modelos de `public/assets/v7/`.
 - `testes/`: testes do sorteio e da segurança. Rodar com `DATABASE_URL=... CODIGO_ADMIN=... npm test` (usa um banco de teste; apaga as tabelas `so_*`).
 

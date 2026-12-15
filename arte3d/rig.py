@@ -61,7 +61,7 @@ if modo == 'glb':
         o = p.juntar('X_' + n_ + (f_[-1] if f_ in ('peE', 'peD') else ''), l_); finais.append(o)
         if f_ in ('peE', 'peD'): pesar(o, 'perna' + f_[-1])
         else: pesar(o, None, (lambda P, w: saia_w(P, sem_braco(P, w))) if f_ == 'saia' else sem_braco if f_ == 'perna' else None)
-pesar(nova); cabelo and pesar(cabelo, None, cab_w if C['cabelo'] != 'topete' else None); barba and pesar(barba, 'cabeca')
+pesar(nova, None, lambda P, w: (lambda f: (w.__imul__((1 - f)[:, None]), w.__setitem__((slice(None), nomes.index('cabeca')), w[:, nomes.index('cabeca')] + f), w)[-1])(np.maximum(corpo.ss(P[:, 2], 1.085, 1.115), corpo.ss(P[:, 2], 1.066, 1.08) * corpo.ss(-P[:, 1], .065, .085)))); cabelo and pesar(cabelo, None, cab_w if C['cabelo'] != 'topete' else None); barba and pesar(barba, 'cabeca')
 for l, s in (('E', 1), ('D', -1)):
     por_mat = {}
     for o, q_ in pes_:
@@ -77,23 +77,21 @@ def palpebra(V):
 def chave(o, nome, X):
     if not o.data.shape_keys: o.shape_key_add(name='Basis')
     k = o.shape_key_add(name=nome); k.data.foreach_set('co', np.asarray(X, np.float32).ravel()); k.value = 0; return k
-kp = chave(nova, 'piscar', palpebra(p.coords(nova))); kb = chave(nova, 'boca', V_ALT)
+kp = chave(nova, 'piscar', CAB.piscar(p.coords(nova))); kb = chave(nova, 'boca', V_ALT)
 if barba: chave(barba, 'boca', BALT)
 if modo == 'glb':  # formatos do camarim: rosto, nariz e boca
     V = p.coords(nova); z, y, ax = V[:, 2], V[:, 1], np.abs(V[:, 0]); cb = corpo.ss(z, 1.10, 1.15)
-    ZR = corpo.ponto((0, -.139, 1.425))[2]; ZB = corpo.ponto((0, -.13, 1.378))[2]; ZQ = corpo.ponto((0, -.11, 1.33))[2]
+    ZR = CAB.nz; ZB = (CAB.zm + CAB.zc) / 2; ZQ = CAB.queixo
     def largura(f): X = V.copy(); X[:, 0] *= 1 + (f(z) - 1) * cb * corpo.ss(y, .10, -.02); return X
     X = largura(lambda z: 1 - .05 * corpo.ss(z, 1.30, 1.16)); X[:, 2] -= .012 * corpo.ss(z, ZB, ZQ) * corpo.ss(-y, .03, .10) * cb; chave(nova, 'rostoOval', X)
     X = largura(lambda z: 1 + .03 * corpo.ss(z, 1.22, 1.30) - .10 * corpo.ss(z, 1.24, 1.14)); chave(nova, 'rostoCoracao', X); chave(nova, 'rostoQuadrado', largura(lambda z: 1 + .075 * corpo.ss(z, 1.26, 1.18)))
     cn = np.array([0, np.min(y[(np.abs(z - ZR) < .02) & (ax < .02)]) + .022, ZR]); w = corpo.g(V, cn, (.034, .032, .026)); X = V + (V - cn) * np.array([.42, .10, .16]) * w[:, None]; chave(nova, 'nariz', X)
-    fr = corpo.ss(-y, .08, .12); cx_ = .066 * C['larg'] / .94; qa = np.stack([ax, z], 1); w = np.exp(-(((ax - cx_) / .026) ** 2 + ((z - ZB - .012) / .026) ** 2)) * fr; w2 = np.exp(-((ax / .030) ** 2 + ((z - ZB) / .022) ** 2)) * fr
+    fr = corpo.ss(-y, .08, .12); cx_ = CAB.bw; qa = np.stack([ax, z], 1); w = np.exp(-(((ax - cx_) / .026) ** 2 + ((z - ZB - .012) / .026) ** 2)) * fr; w2 = np.exp(-((ax / .030) ** 2 + ((z - ZB) / .022) ** 2)) * fr
     X = V.copy(); X[:, 2] += -.026 * w + .006 * w2; chave(nova, 'bocaTriste', X); w = np.exp(-((ax / .085) ** 4 + ((z - ZB + .004) / .034) ** 4)) * fr; X = V.copy(); X[:, 0] *= 1 - .42 * w; X[:, 1] -= .008 * w2; chave(nova, 'bico', X)
 
 for o in finais:
-    if o.name.startswith('Cab_Cilios'):  # cílios descem com a pálpebra
-        V = p.coords(o); X = V.copy()
-        for e_ in olhos: c = np.array(e_.location); m = np.sign(V[:, 0]) == np.sign(c[0]); zm = V[m, 2].min(); X[m, 2] = zm + (V[m, 2] - zm) * -.18 - .012; X[m, 1] = V[m, 1] - .004
-        chave(o, 'piscar', X)
+    if o.name == 'Cab_Cilios':  # cílios descem com a pálpebra
+        V = p.coords(o); X = V.copy(); ax = np.abs(V[:, 0]); up, lo = CAB.palp(np.clip(ax, CAB.ex - CAB.ew * .999, CAB.ex + CAB.ew * .999)); X[:, 2] = lo + .14 * (up - lo) - (V[:, 2] - up) * .45; q_ = np.sqrt(np.maximum((cabeca.R + .0026) ** 2 - (ax - CAB.olho[0]) ** 2 - (X[:, 2] - CAB.olho[2]) ** 2, 1e-5)); X[:, 1] = np.minimum(V[:, 1] + .004, CAB.olho[1] - q_ - .0012); chave(o, 'piscar', X)
     if o.name.startswith('Cab_Sobrancelha'):
         V = p.coords(o); ax = np.abs(V[:, 0]); u = np.clip((ax - .025) / .10, 0, 1); X = V.copy(); X[:, 2] += .016; X[:, 1] += .004; chave(o, 'cima', X); X = V.copy(); X[:, 2] += -.020 * (1 - u) + .006 * u; X[:, 0] *= .97; X[:, 1] -= .003 * (1 - u); chave(o, 'brava', X); X = V.copy(); X[:, 2] += .012 * (1 - u) - .012 * u; chave(o, 'triste', X)
 for o in olhos: o.parent = rig; o.parent_type = 'BONE'; o.parent_bone = 'cabeca'; o.matrix_parent_inverse = (rig.matrix_world @ rig.pose.bones['cabeca'].matrix @ __import__('mathutils').Matrix.Translation((0, rig.data.bones['cabeca'].length, 0))).inverted()

@@ -12,13 +12,14 @@ import { $, $$, esc, reais, api, avisar, painel, limparTelas, aoEnviar, confirma
 import { abrirCamarim } from './camarim.js';
 import { abrirAdmin } from './admin.js';
 import { emDemo, ligarDemo, desligarDemo } from './demo.js';
+import { criarJogo } from './salas.js';
 
 const ui = $('#ui'), rotulo = $('#rotulo');
 const lembrar = { ler: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, gravar: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } } };
 const espera = (ms) => new Promise((r) => setTimeout(r, prefs.reduzido ? Math.min(ms, 60) : ms));
 const FRASES_RH = ['Em reunião desde 9h.', 'Movido a café e planilhas.', 'Mais uma vaga para ontem.', 'Até o Papai Noel precisa passar pelo processo seletivo.'];
 
-const ctx = { estado: null, palco: null, esc3d: null, camarim: null, sala: null, cena: 'escritorio', boneco: null, recarregar, mostrarCena, retrato, hub, vistaGeral, tween };
+const ctx = { estado: null, palco: null, esc3d: null, camarim: null, sala: null, cena: 'escritorio', boneco: null, recarregar, mostrarCena, retrato, hub, vistaGeral, tween, salaAtual: null, amb: null, jogo: null, travar: () => { bloqueado = true; }, liberar: () => { bloqueado = false; } };
 let destaque = null, bloqueado = true;
 
 // ---------- 3D ----------
@@ -29,32 +30,38 @@ async function iniciar3d(aoAndar) {
   await carregarTudo(palco, aoAndar); ctx.palco = palco;
   ctx.esc3d = criarEscritorio(palco); ctx.camarim = criarCamarim(palco); ctx.sala = criarSalaSorteio(palco);
   palco.scene.add(ctx.esc3d.grupo, ctx.camarim.grupo, ctx.sala.grupo);
+  ctx.jogo = criarJogo(ctx, { acionar, voltar, vistaGeral });
   mostrarCena('escritorio'); palco.posicionar(...vistaGeral('intro'));
-  addEventListener('resize', () => { if (ctx.cena === 'escritorio' && !$('#telas').children.length) palco.posicionar(...vistaGeral(ctx.naEntrada ? 'entrada' : 'geral')); });
+  addEventListener('resize', () => { if (ctx.cena === 'sala' && !$('#telas').children.length) palco.posicionar(...ctx.amb.vista()); if (ctx.cena === 'escritorio' && !$('#telas').children.length) palco.posicionar(...vistaGeral(ctx.naEntrada ? 'entrada' : 'geral')); });
   if (new URLSearchParams(location.search).has('depurar')) Object.assign(window, { __palco: palco, __THREE: THREE, __vista: () => vistaGeral(), __ctx: ctx }); // só para testes visuais
   palco.aoQuadro((t, dt) => {
     const red = prefs.reduzido;
     if (ctx.cena === 'escritorio') {
       ctx.esc3d.atualizar(t, dt, red);
       ctx.esc3d.destacar(destaque, dt);
-    } else if (ctx.cena === 'camarim') ctx.boneco?.atualizar(t, dt, { reduzido: red });
+    } else if (ctx.cena === 'sala') { ctx.amb.atualizar(t, dt, red); ctx.amb.destacar(destaque, dt); } else if (ctx.cena === 'camarim') ctx.boneco?.atualizar(t, dt, { reduzido: red });
     else { ctx.sala.atualizar(t, dt); ctx.boneco?.atualizar(t, dt, { reduzido: red }); }
     for (const f of tweens) f(dt);
   });
   const raio = new THREE.Raycaster(), ponteiro = new THREE.Vector2(), tela = palco.renderer.domElement;
   const achar = (e) => {
-    if (bloqueado || ctx.cena !== 'escritorio' || $('#telas').children.length) return null;
+    const cena3d = ctx.cena === 'escritorio' ? ctx.esc3d : ctx.cena === 'sala' ? ctx.amb : null; if (bloqueado || !cena3d || $('#telas').children.length) return null;
     ponteiro.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); raio.setFromCamera(ponteiro, palco.camera);
-    const h = raio.intersectObjects(ctx.esc3d.pontos, true)[0]; if (!h) return null;
+    const h = raio.intersectObjects(cena3d.pontos.filter((p) => !p.userData.ponto.fora), true)[0]; if (!h) return null;
     let o = h.object; while (o && !o.userData.ponto) o = o.parent; return o;
   };
+  let arrasto = null; // nas salas, arrastar olha em volta
+  tela.addEventListener('pointerdown', (e) => { arrasto = ctx.cena === 'sala' && !bloqueado && !$('#telas').children.length ? { x: e.clientX, y: e.clientY, andou: 0 } : null; });
+  addEventListener('pointerup', () => { if (arrasto) { const a = arrasto.andou; arrasto = null; girou = a > 7; tela.style.cursor = ''; } });
+  let girou = false;
   tela.addEventListener('pointermove', (e) => {
+    if (arrasto && (e.buttons || e.pointerType === 'touch')) { const dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y; arrasto.x = e.clientX; arrasto.y = e.clientY; arrasto.andou += Math.abs(dx) + Math.abs(dy); if (arrasto.andou > 7) { ctx.amb.girar(dx, dy); rotulo.hidden = true; destaque = null; tela.style.cursor = 'grabbing'; return; } }
     if (e.pointerType === 'touch') return;
     destaque = achar(e); tela.style.cursor = destaque ? 'pointer' : '';
     if (destaque) { const p = destaque.userData.ponto; rotulo.innerHTML = `<b>${esc(p.rotulo)}</b><span>${esc(p.dica)}</span>`; rotulo.style.left = e.clientX + 'px'; rotulo.style.top = e.clientY + 'px'; rotulo.hidden = false; } else rotulo.hidden = true;
   });
   tela.addEventListener('pointerleave', () => { destaque = null; rotulo.hidden = true; });
-  tela.addEventListener('click', (e) => { const o = achar(e); if (o) { rotulo.hidden = true; destaque = null; acionar(o.userData.ponto, o); } });
+  tela.addEventListener('click', (e) => { if (girou) { girou = false; return; } const o = achar(e); if (o) { rotulo.hidden = true; destaque = null; acionar(o.userData.ponto, o); } });
 }
 const tweens = new Set();
 /** Anima um valor de 0 a 1 durante "dur" segundos. */
@@ -71,6 +78,7 @@ const AMBIENTE_NEVE = {
   noite: { densidade: 0.8, mascara: 0.62, tom: '#d4e0ff', brilho: 0.8 },
   camarim: { densidade: 0.22, mascara: 0.9, tom: '#fff0dc', brilho: 0.9 },
   sorteio: { densidade: 0.14, mascara: 0.75, tom: '#ffd9a0', brilho: 0.7 },
+  sala: { densidade: 0.3, mascara: 0.85, tom: '#fff0dc', brilho: 0.9 },
   sem3d: { densidade: 0.9, mascara: 0, tom: '#ffffff', brilho: 1 },
 };
 function neveDaCena(nome) {
@@ -82,9 +90,9 @@ function mostrarCena(nome) {
   document.body.dataset.cena = nome; neveDaCena(nome);
   if (nome !== 'sorteio') som.abaixarMusica(false);
   if (!ctx.palco) return;
-  ctx.cena = nome; ctx.esc3d.grupo.visible = nome === 'escritorio'; ctx.camarim.grupo.visible = nome === 'camarim'; ctx.sala.grupo.visible = nome === 'sorteio';
-  const { scene, renderer, sala } = ctx.palco, escritorio = nome === 'escritorio';
-  scene.background.set(nome === 'sorteio' ? '#0f1512' : '#2a1a10'); scene.environment = escritorio ? recursos.ambiente : sala; scene.environmentIntensity = escritorio ? 0.75 : nome === 'camarim' ? 0.3 : 0.16;
+  ctx.cena = nome; ctx.esc3d.grupo.visible = nome === 'escritorio'; ctx.camarim.grupo.visible = nome === 'camarim'; ctx.sala.grupo.visible = nome === 'sorteio'; if (ctx.amb) ctx.amb.grupo.visible = nome === 'sala';
+  const { scene, renderer, sala } = ctx.palco, escritorio = nome === 'escritorio' || nome === 'sala';
+  scene.background.set(nome === 'sorteio' ? '#0f1512' : '#2a1a10'); scene.environment = nome === 'sala' ? ctx.amb.ambiente : escritorio ? recursos.ambiente : sala; scene.environmentIntensity = escritorio ? 0.75 : nome === 'camarim' ? 0.3 : 0.16;
   renderer.toneMapping = nome === 'sorteio' ? THREE.NeutralToneMapping : THREE.LinearToneMapping;
   document.body.classList.toggle('escuro', nome === 'sorteio');
 }
@@ -211,9 +219,9 @@ async function integracao(passo) {
 
 // ---------- escritório (tela principal) ----------
 function hub() {
-  limparTelas(); mostrarCena('escritorio'); bloqueado = false; const e = ctx.estado, eu = e.eu;
+  ctx.salaAtual = null; ctx.amb?.sair(); limparTelas(); mostrarCena('escritorio'); bloqueado = false; const e = ctx.estado, eu = e.eu;
   ctx.naEntrada = false; ctx.palco?.voar(...vistaGeral(), 1.2);
-  const itens = [['guarda-roupa', 'cabide', 'Personagem'], ['arvore', 'arvore', 'Presentes'], ['estante', 'livro', 'Curiosidades'], ['presentes', 'presente', 'Meu segredo', e.segredo.disponivel && !e.segredo.visto], ['correio', 'carta', 'Correio'], ['relogio', 'relogio', 'Contagem'], ['computador', 'pessoa', 'Perfil'], ['camera', 'camera', 'Foto'], ['modos', 'estrela', 'Modos'], ['porta', 'porta', 'Sair']];
+  const itens = [...(ctx.palco ? [['mapa', 'porta', 'Explorar salas']] : []), ['guarda-roupa', 'cabide', 'Personagem'], ['arvore', 'arvore', 'Presentes'], ['estante', 'livro', 'Curiosidades'], ['presentes', 'presente', 'Meu segredo', e.segredo.disponivel && !e.segredo.visto], ['correio', 'carta', 'Correio'], ['relogio', 'relogio', 'Contagem'], ['computador', 'pessoa', 'Perfil'], ['camera', 'camera', 'Foto'], ['modos', 'estrela', 'Modos'], ['porta', 'porta', 'Sair']];
   if (!ctx.palco) {
     const { el } = painel(`<p class="sub">The Secret Office · RH 2026</p><h1>Olá, ${esc(eu.nome.split(' ')[0])}</h1><p class="pequeno">Seu aparelho não conseguiu abrir o escritório em 3D, então aqui está o menu direto. Tudo funciona do mesmo jeito.</p>
       <div class="menu-simples">${itens.filter(([id]) => id !== 'guarda-roupa' && id !== 'camera').map(([id, ic, n]) => `<button data-id="${id}">${icone[ic]}${n}</button>`).join('')}${eu.admin ? `<button data-id="admin">${icone.escudo}Organização</button>` : ''}</div>`, { semFechar: true, veu: false });
@@ -221,17 +229,20 @@ function hub() {
     return;
   }
   ui.innerHTML = `<div class="topo"><div class="marca"><img src="/marca/icone.png" alt=""><div><b>The Secret Office</b><span>Amigo Secreto RH · Dona Deôla</span></div></div>
-    <div class="pilulas">${emDemo() ? '<button class="pilula teste" data-id="porta" title="Sair do modo teste">Modo teste · sair</button>' : ''}<span class="pilula" style="cursor:default">Olá, ${esc(eu.nome.split(' ')[0])}</span>${eu.admin ? `<button class="pilula" data-id="admin">Organização</button>` : ''}<button class="pilula" data-id="vista">${ctx.naEntrada ? 'Visão geral' : 'Vista da entrada'}</button><button class="pilula" data-id="ajustes" aria-label="Som e ajustes">Som e ajustes</button></div></div>
+    <div class="pilulas">${emDemo() ? '<button class="pilula teste" data-id="porta" title="Sair do modo teste">Modo teste · sair</button>' : ''}<span class="pilula" style="cursor:default">Olá, ${esc(eu.nome.split(' ')[0])}</span>${eu.admin ? `<button class="pilula" data-id="admin">Organização</button>` : ''}<button class="pilula" data-id="passaporte">Passaporte <b class="selos-n">${ctx.jogo.selos()}/${ctx.jogo.total}</b></button><button class="pilula" data-id="vista">${ctx.naEntrada ? 'Visão geral' : 'Vista da entrada'}</button><button class="pilula" data-id="ajustes" aria-label="Som e ajustes">Som e ajustes</button></div></div>
     <nav class="doca" aria-label="Menu do escritório">${itens.map(([id, ic, n, novo]) => `<button data-id="${id}" class="${novo ? 'novo' : ''}">${icone[ic]}${n}</button>`).join('')}</nav>`;
   ui.onclick = (ev) => { const b = ev.target.closest('[data-id]'); if (!b) return; som.efeito('clique'); const o = ctx.esc3d.pontos.find((p) => p.userData.ponto.id === b.dataset.id); acionar({ id: b.dataset.id }, o); };
   if (!lembrar.ler('so_dica')) { avisar('Passe o mouse pelos objetos do escritório: muitos deles respondem.'); lembrar.gravar('so_dica', '1'); }
 }
-const voltar = () => { if (ctx.estado?.eu) hub(); };
-async function aproximar(obj) { if (obj && ctx.palco && ctx.cena === 'escritorio') { bloqueado = true; await ctx.palco.voar(...ctx.esc3d.foco(obj), 0.9); } }
+function voltar() { if (!ctx.estado?.eu) return; if (ctx.salaAtual) ctx.jogo.entrarSala(ctx.salaAtual, { rapido: true }); else hub(); }
+/** Volta para o cenário de onde a pessoa saiu: a sala aberta ou o RH. */
+function cenarioBase() { if (ctx.salaAtual) { mostrarCena('sala'); ctx.palco?.posicionar(...ctx.amb.vista()); } else { mostrarCena('escritorio'); ctx.palco?.posicionar(...vistaGeral()); } }
+async function aproximar(obj) { if (ctx.cena === 'sala') { const v = obj && ctx.amb.foco(obj); if (v) { bloqueado = true; await ctx.palco.voar(...v, 0.9); } return; } if (obj && ctx.palco && ctx.cena === 'escritorio') { bloqueado = true; await ctx.palco.voar(...ctx.esc3d.foco(obj), 0.9); } }
 const eu3d = () => ctx.esc3d?.pessoas.find((p) => p.eu)?.b;
 
 async function acionar(ponto, obj) {
   const id = ponto.id, e3 = ctx.esc3d;
+  if (ctx.jogo && await ctx.jogo.tratar(ponto, obj)) return;
   // surpresas do escritório
   if (id === 'janela') { const n = e3.alternarNoite(); ctx.noite = n; neveDaCena('escritorio'); return avisar(n ? 'Boa noite, escritório.' : 'Bom dia, escritório!'); }
   if (id === 'luminaria') { e3.alternarLuminaria(); return som.efeito('clique'); }
@@ -249,6 +260,7 @@ async function acionar(ponto, obj) {
     if (await confirmar('Sair do escritório?', 'Você poderá voltar quando quiser com seu usuário e senha.', 'Sair')) { await api('POST', '/api/sair'); await recarregar(); telaEntrada(); } return; }
   await aproximar(obj);
   if (id === 'guarda-roupa') { if (!ctx.palco) return avisar('O camarim precisa do modo 3D, que não abriu neste aparelho.', true); ui.replaceChildren(); return abrirCamarim(ctx, { aoSalvar: voltar, aoSair: voltar }); }
+  if (id === 'quemsera') return painelQuemSera();
   if (id === 'arvore') { e3?.festejar(); return painelPresentes({ aoFechar: voltar }); }
   if (id === 'estante') return painelCuriosidades({ aoFechar: voltar });
   if (id === 'computador') return painelPerfil();
@@ -280,7 +292,7 @@ async function painelQuemSera() {
     <p class="pequeno">Quem é? Os personagens estão escondidos: escolha uma silhueta.</p><div class="silhuetas" id="op">${r.opcoes.map((o) => `<button data-id="${esc(o.id)}"><img alt="" src="${retrato(avatarDe(o), 'corpo', 160, 200)}"><span>${esc(o.nome.split(' ')[0])}</span></button>`).join('')}</div><div id="res" style="margin-top:1em"></div>`, { classe: 'larga', aoFechar: voltar });
   $('#op', el).onclick = async (ev) => {
     const b = ev.target.closest('[data-id]'); if (!b) return; $$('#op button', el).forEach((x) => (x.disabled = true));
-    try { const p = await api('POST', '/api/quem-sera', { rodada: r.rodada, palpite: b.dataset.id }); som.efeito(p.acertou ? 'magia' : 'clique');
+    try { const p = await api('POST', '/api/quem-sera', { rodada: r.rodada, palpite: b.dataset.id }); som.efeito(p.acertou ? 'magia' : 'clique'); if (p.acertou && ctx.salaAtual === 'treinamento') ctx.jogo.marcar('treinamento');
       const certo = r.opcoes.find((o) => o.nome === p.pessoa.nome); $$('#op button', el).forEach((x) => { x.classList.toggle('revelado', x.dataset.id === certo?.id); x.classList.toggle('errou', x === b && x.dataset.id !== certo?.id); });
       $('#res', el).innerHTML = `<div class="carta-perfil"><div class="retrato"><img alt="" src="${retrato(avatarDe(p.pessoa))}"></div><div><p class="sub">${p.acertou ? 'Você acertou!' : 'Quase!'}</p><div class="faixa-nome">${esc(p.pessoa.nome)}</div><button class="btn verde" id="outra">Outra rodada</button></div></div>`;
       $('#outra', el).onclick = painelQuemSera;
@@ -407,7 +419,7 @@ async function revelacao() {
 async function cofre(primeira, dados) {
   let d = dados; try { d = d || await api('GET', '/api/segredo'); } catch (e) { avisar(e.message, true); return hub(); }
   if (ctx.boneco && ctx.cena === 'sorteio') { ctx.sala.grupo.remove(ctx.boneco.grupo); ctx.boneco.descartar(); ctx.boneco = null; }
-  mostrarCena('escritorio'); ctx.palco?.posicionar(...vistaGeral()); if (primeira) await recarregar();
+  cenarioBase(); if (primeira) await recarregar();
   let timer;
   const { el } = painel(`<div class="cofre-porta" aria-hidden="true"></div><p class="sub" style="text-align:center">Meu segredo</p>
     <div class="linha entre"><h1 style="margin:0">Você tirou</h1><button class="btn claro mini" id="ocultar" aria-pressed="false">${icone.olho ? '' : ''}Ocultar nome</button></div>
@@ -607,7 +619,7 @@ setInterval(() => {
   const e3 = ctx.esc3d;
   if (e3 && ctx.cena === 'escritorio' && !$('#telas').children.length && e3.modoAtual === 'livre' && performance.now() - ultimoMovimento > 90_000) e3.modo('descanso');
 }, 5000);
-setInterval(async () => { if (!ctx.estado?.eu || document.hidden) return; try { if (ctx.cena === 'escritorio') await recarregar(); } catch { /* sem conexão */ } verNovidades(); }, 25_000);
+setInterval(async () => { if (!ctx.estado?.eu || document.hidden) return; try { if (ctx.cena === 'escritorio' || ctx.cena === 'sala') await recarregar(); } catch { /* sem conexão */ } verNovidades(); }, 25_000);
 
 // ---------- partida ----------
 (async () => {

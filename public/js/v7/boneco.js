@@ -10,9 +10,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THR
 export const ESCALA = 1.08;
 // tom pintado no modelo e particularidades de cada pessoa (fios = claridade média do cabelo)
 const FICHA = {
-  camila: { pele: '#eab088', larg: .94, fios: .115 }, marcia: { pele: '#f0b994', larg: .94, aberta: 1, fios: .14 }, debora: { pele: '#e3a479', larg: .95, fios: .08 },
-  samyra: { pele: '#dd9b6e', larg: .97, altura: .94, gola: '#6b341f', fios: .025 }, werica: { pele: '#e6a87e', larg: .92, aberta: 1, fios: .014 },
-  diego: { pele: '#cf8a5c', larg: 1, aberta: 1, altura: 1.04, masc: 1, fios: .03 }, joao: { pele: '#e0a074', larg: .93, aberta: 1, altura: 1.03, masc: 1, fios: .03 },
+  camila: { pele: '#f0ad7c', larg: .94, fios: .13 }, marcia: { pele: '#f3b386', larg: .89, fios: .17 }, debora: { pele: '#eda878', larg: .93, fios: .05 },
+  samyra: { pele: '#e9a170', larg: .89, altura: .94, gola: '#6b341f', fios: .03 }, werica: { pele: '#eeab7c', larg: .93, fios: .02 },
+  diego: { pele: '#df9a66', larg: 1.05, altura: 1.04, masc: 1, fios: .03 }, joao: { pele: '#eba775', larg: .905, altura: 1.03, masc: 1, fios: .045 },
 };
 const NOMES = Object.keys(FICHA), PESSOAS = {}, ACESS = {};
 
@@ -121,9 +121,9 @@ function vestir(a, chave, esq, osso, sombra) {
 
   // --- pele, olhos e traços do rosto
   const mPele = matPele(f.pele, nat('pele') ? f.pele : a.pele, { ...a, corte: comMeia ? .5 : comCano ? .2 : 0 }), [pele] = peca(chave, 'Pele', mPele);
-  const mOlho = new THREE.MeshPhysicalMaterial({ map: texOlho(nat('corOlhos') ? null : a.corOlhos), roughness: .12, clearcoat: 1, clearcoatRoughness: .05 }); lixo.push(mOlho);
+  const mOlho = new THREE.MeshPhysicalMaterial({ map: texOlho(nat('corOlhos') ? null : a.corOlhos), roughness: .30, clearcoat: .25, clearcoatRoughness: .12, envMapIntensity: .35 }); lixo.push(mOlho);
   esq.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh) { o.material = mOlho; o.raycast = () => {}; } });
-  peca(chave, 'Cilios', solido('#1d120d', .5)); peca(chave, 'Dente', verniz('#fffaf0', .22, .4)); peca(chave, 'Lingua', solido('#c9564d', .4));
+  peca(chave, 'Cilios', solido('#1d120d', .5)); peca(chave, 'CiliosBaixo', solido('#5a3322', .6)); peca(chave, 'Dente', verniz('#fffaf0', .22, .4)); peca(chave, 'Lingua', solido('#c9564d', .4));
   const corCab = nat('corCabelo') ? null : a.corCabelo;
   peca(nat('sobrancelha') ? chave : a.sobrancelha === 'grossa' ? 'diego' : f.masc ? 'camila' : chave, 'Sobrancelha', solido(corCab ? cor(corCab).multiplyScalar(.6) : { marcia: '#6b3219', werica: '#1d1310', diego: '#1f130d', joao: '#2a1710' }[chave] || '#3d2417', .7));
   const fixo = {}; if (!nat('rosto')) { const k = { oval: 'rostoOval', coracao: 'rostoCoracao', quadrado: 'rostoQuadrado' }[a.rosto]; if (k) fixo[k] = 1; }
@@ -134,7 +134,7 @@ function vestir(a, chave, esq, osso, sombra) {
   const chapeu = ['gorro', 'gorroDuende'].includes(a.cabeca), dono = nat('cabelo') ? (tem('Fios') ? chave : 0) : CABELO[a.cabelo] ?? 'camila', kL = f.larg / .94;
   if (dono === 1) prender('cabelo_' + a.cabelo, 'cabeca', [kL, 1, 1], (m) => (m.name === 'Fios' ? matFios(a.corCabelo, a.mechas, .06, false) : null));
   else if (dono) alargar(peca(dono, 'Fios', matFios(oficialDe(dono).corCabelo === a.corCabelo ? null : a.corCabelo, a.mechas, FICHA[dono].fios, chapeu, nat('cabelo') ? undefined : FORMA[a.cabelo])), ajusteCab(dono));
-  const mBarba = () => solido(corCab ? cor(corCab).multiplyScalar(.7) : '#2a1a13', .95); let barbaDe = null;
+  const mBarba = () => solido(corCab ? cor(corCab).multiplyScalar(.7) : '#3a251a', .85); let barbaDe = null;
   if (nat('barba')) { if (tem('Barba')) barbaDe = chave; } else barbaDe = { barba: 'diego', cavanhaque: 'diego', bigode: 'joao' }[a.barba] || null;
   if (barbaDe) alargar(peca(barbaDe, 'Barba', mBarba(), a.barba === 'cavanhaque' ? (v) => Math.abs(v.x) < .052 : null), ajusteCab(barbaDe));
 
