@@ -307,3 +307,5 @@ body.calmo .som-global .som-barras i{animation:none!important}
 @media(min-width:900px){.memoria{grid-template-columns:repeat(6,1fr)}}
 @media(max-width:620px){.comodo b{font-size:.84rem}.comodo{padding:10px}}
 @media(max-width:620px){.missao{right:70px;padding:8px 12px 8px 8px}.missao p{font-size:.84rem}.marca span{display:none}}
+#rotulo b,.nome-revelado,.cartao .preco,.regra b{text-transform:uppercase}
+@media(max-width:640px){.nome-revelado{font-size:clamp(1.7rem,9vw,2.6rem)}.revelado .envelopes{gap:7px}.revelado .env{display:flex;align-items:center;gap:12px;text-align:left;padding:8px 14px;aspect-ratio:auto}.revelado .env .num{margin:0;flex:none;width:28px;height:28px}.revelado .env p{margin:0;font-size:.9rem;line-height:1.3}}

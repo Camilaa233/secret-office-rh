@@ -10,7 +10,7 @@ const retrato = () => innerWidth / innerHeight < .9;
 // W, D = largura e fundo; vista = [câmera, alvo, lente]; pt = [id, nome, dica, centro, tamanho, vista de perto]
 export const SALAS = {
   recepcao: {
-    nome: 'Recepção', W: 4.2, D: 7.2, vista: [[2.75, .55, 1.62], [1.8, 6.6, .88], 56], anfitriao: 'werica', la: [2.30, 4.75, 0], eu: [1.50, 3.95, 0], de: [2.6, 1.9, 0], achado: [.40, 3.95, .48],
+    nome: 'Recepção', W: 4.2, D: 7.2, vista: [[2.85, .50, 1.62], [.62, 6.6, .92], 60], anfitriao: 'werica', la: [2.30, 4.75, 0], eu: [1.50, 3.95, 0], de: [2.6, 1.9, 0], achado: [.40, 3.95, .48],
     missao: 'Abra a gaveta de hoje no calendário do Advento', falas: ['Bem-vindo à recepção! Já abriu a gaveta de hoje?', 'Cada dia de dezembro tem uma surpresa.', 'Psiu... dizem que há um croissant dourado em cada sala.'], loop: 'conversar', objeto: 'nenhum',
     pts: [['advento', 'Calendário do Advento', 'Abra a gaveta de hoje', [3.78, 4.90, .85], [.8, .9, 1.7], [[2.45, 3.75, 1.35], [3.75, 4.95, .88], 44]], ['sino', 'Sino da recepção', 'Dim-dim!', [1.96, 6.26, .78], [.2, .2, .2]], ['arvoreDica', 'Árvore da recepção', 'Dica de etiqueta para o amigo secreto', [.78, 6.1, .95], [.9, .9, 1.7]],
       ['agua', 'Bebedouro do Noel', 'Um copinho de água', [2.62, 6.8, .8], [.36, .36, 1.6]], ['ir:rh', 'RH', 'Entrar no escritório', [.06, .72, 1.05], [.16, .9, 2.1]], ['porta', 'Saída', 'Sair do escritório', [3.58, .04, 1.1], [1.0, .16, 2.2]]],
@@ -32,7 +32,7 @@ export const SALAS = {
     pts: [['cafezinho', 'Garrafa de café', 'Mande um cafezinho para alguém', [2.62, 2.27, .97], [.3, .3, .36], [[1.35, 1.35, 1.35], [2.5, 2.1, .92], 40]], ['biscoito', 'Biscoitos da sorte', 'Quebre um e leia o recado', [2.38, 1.63, .85], [.3, .3, .12], [[1.5, .95, 1.32], [2.4, 1.65, .84], 36]], ['casinha', 'Casinha de gengibre', 'Não pode comer. Ou pode?', [2.56, 1.92, .92], [.32, .34, .26]], ['sanduicheira', 'Sanduicheira', 'Tostex saindo!', [2.52, 1.2, .87], [.3, .3, .14]], ['geladeira', 'Geladeira', 'O que tem para a ceia?', [2.5, 2.98, .95], [.66, .66, 1.9]], ['ir:corredor', 'Corredor', 'Voltar ao corredor', [.05, 1.2, 1.05], [.16, .9, 2.1]]],
   },
   reservada: {
-    nome: 'Sala reservada', W: 3.8, D: 4.6, vista: [[2.55, .35, 1.62], [1.95, 4.2, .93], 58], anfitriao: 'joao', la: [2.42, 4.05, 0], eu: [2.68, 3.25, 0], de: [2.62, 1.7, 0], achado: [3.50, 2.35, .03],
+    nome: 'Sala reservada', W: 3.8, D: 4.6, vista: [[2.55, .35, 1.62], [1.95, 4.2, .93], 58], anfitriao: 'joao', la: [2.00, 4.10, 0], eu: [2.84, 2.95, 0], de: [2.62, 1.7, 0], achado: [3.50, 2.35, .03],
     missao: 'Descubra o seu amigo secreto no cofre', falas: ['O que se descobre aqui, fica aqui.', 'O cofre só abre para quem participou do sorteio.', 'Siga as pistas... e apague os rastros.'], loop: 'conversar', objeto: 'nenhum',
     pts: [['presentes', 'Cofre do segredo', 'Quem você tirou?', [3.3, 3.7, .84], [.7, .7, .66], [[2.1, 3.0, 1.3], [3.3, 3.7, .86], 40]], ['correio', 'Quadro de pistas', 'Cartas anônimas para o seu amigo secreto', [2.72, 4.56, 1.5], [1.4, .12, .9], [[2.65, 2.6, 1.5], [2.72, 4.6, 1.48], 42]], ['computador', 'Computador', 'A sua carta de participante', [1.02, 3.2, 1.1], [.2, .55, .45], [[2.1, 2.4, 1.4], [1.02, 3.2, 1.05], 38]], ['pacote', 'Pacote suspeito', 'Chacoalhe para adivinhar', [1.30, 2.62, .85], [.24, .24, .24]], ['ir:corredor', 'Corredor', 'Voltar ao corredor', [3.75, 1.0, 1.05], [.16, .9, 2.1]]],
   },

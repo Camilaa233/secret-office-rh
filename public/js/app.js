@@ -411,7 +411,7 @@ async function revelacao() {
     await espera(2600); b.tocar('acenar');
     const r = document.createElement('div'); r.className = 'revelado';
     r.innerHTML = `${d.pessoa.curiosidades ? `<div class="envelopes">${d.pessoa.curiosidades.map((c, i) => `<div class="env virar" style="animation-delay:${i * 0.35}s"><div class="num">${i + 1}</div><p>${esc(c)}</p></div>`).join('')}</div>` : ''}
-      <p class="frase" style="color:#f5ebdd;font-family:var(--titulo);font-style:italic;font-size:1.25rem;margin:0;text-shadow:0 2px 12px #000">“Agora você tem uma missão: surpreender alguém especial.”</p><button class="btn">Meu segredinho</button>`;
+      <p class="frase" style="color:#f5ebdd;font-weight:700;font-size:1.15rem;text-align:center;margin:0;text-shadow:0 2px 12px #000">“Agora você tem uma missão: surpreender alguém especial.”</p><button class="btn">Meu segredinho</button>`;
     $('#telas').append(r); som.efeito('papel'); setTimeout(() => som.abaixarMusica(false), 2200);
     $('.btn', r).onclick = async () => { await recarregar(); cofre(false, d); };
   };
