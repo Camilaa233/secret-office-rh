@@ -90,16 +90,17 @@ export function criarSalaSorteio(palco) {
     grupo: g, caixa: caixaP, dentro, foco, amb, feixe,
     vistas: { longe: [o.clone().add(V(0, 3.1, 9.5)), o.clone().add(V(0, 1.5, 0))], perto: [o.clone().add(V(0.6, 2.4, 4.6)), o.clone().add(V(0, 1.5, 0))], revela: [o.clone().add(V(0, 2.5, 5.0)), o.clone().add(V(0, 2.2, 0))] },
     soltarParticulas,
-    reiniciar() { explodiu = false; pMat.opacity = 0; dentro.intensity = 0; feixe.material.opacity = 0; foco.intensity = 60; amb.intensity = 0.32; const u = caixaP.userData; u.tampa.position.set(0, tampaBase(), 0); u.tampa.rotation.set(0, 0, 0); u.laco.scale.setScalar(1); u.laco.position.y = ehModelo() ? 0.196 : 0.72 * 0.22; u.laco.rotation.set(0, 0, 0); u.laco.visible = true; caixaP.rotation.set(0, ehModelo() ? -0.35 : 0, 0); caixaP.position.y = 1.06; brilhoDentro.material.opacity = 0; },
-    /** O laço se desfaz: sobe girando e encolhe (k de 0 a 1). */
-    soltarLaco(k) { const u = caixaP.userData, e = k * k; u.laco.scale.setScalar(1 - e); u.laco.rotation.y = k * 3.2; u.laco.position.y = (ehModelo() ? 0.196 : 0.72 * 0.22) + Math.sin(k * Math.PI) * 0.18; if (k >= 1) u.laco.visible = false; },
-    /** A tampa salta, hesita um instante e sai voando para trás girando; a luz de dentro acende junto. */
+    reiniciar() { explodiu = false; pMat.opacity = 0; dentro.intensity = 0; feixe.material.opacity = 0; foco.intensity = 60; amb.intensity = 0.32; const u = caixaP.userData; u.tampa.position.set(0, tampaBase(), 0); u.tampa.rotation.set(0, 0, 0); u.laco.scale.setScalar(1); u.laco.rotation.set(0, 0, 0); u.laco.visible = true; caixaP.rotation.set(0, ehModelo() ? -0.35 : 0, 0); caixaP.position.y = 1.06; brilhoDentro.material.opacity = 0; },
+    /** A fita "afrouxa": o laço dá uma respirada e a tampa treme de leve (k de 0 a 1). O laço continua preso à tampa. */
+    soltarLaco(k) { const u = caixaP.userData, p = Math.sin(k * Math.PI); u.laco.visible = true; u.laco.scale.set(1 + 0.07 * p, 1 - 0.1 * p, 1 + 0.07 * p); u.tampa.rotation.z = Math.sin(k * 30) * 0.012 * p; },
+    /** A tampa abre para trás em dobradiça, como uma caixa de verdade, levando o laço junto; a luz de dentro vaza pela fresta e cresce. */
     abrirTampa(k) {
-      const u = caixaP.userData, b = tampaBase(), sobe = Math.min(1, k / 0.35), voa = Math.max(0, (k - 0.35) / 0.65);
-      const tremor = sobe < 1 ? Math.sin(sobe * 40) * 0.02 * (1 - sobe) : 0;
-      u.tampa.position.set(-1.35 * voa * voa, b + 0.12 * Math.sin(sobe * Math.PI / 2) + 1.0 * Math.sin(voa * Math.PI) - 0.55 * voa * voa, -0.75 * voa);
-      u.tampa.rotation.set(-0.25 * sobe - 0.5 * voa, 0, tremor + 1.4 * voa);
-      dentro.intensity = 60 * k; feixe.material.opacity = 0.42 * k; brilhoDentro.material.opacity = 0.9 * Math.min(1, k * 2);
+      const u = caixaP.userData, b = tampaBase(), hz = ehModelo() ? 0.39 : 0.42;
+      const e = k < 0.25 ? 0.06 * Math.sin((k / 0.25) * Math.PI / 2) : 0.06 + 0.94 * (1 - Math.pow(1 - (k - 0.25) / 0.75, 3)); // fresta, pausa curta e abre
+      const a = -1.95 * e - (k > 0.85 ? Math.sin((k - 0.85) / 0.15 * Math.PI) * 0.05 : 0);
+      u.tampa.rotation.set(a, 0, 0); u.tampa.position.set(0, b - Math.sin(a) * hz * 0 + (1 - Math.cos(a)) * 0, 0);
+      u.tampa.position.y = b + Math.sin(-a) * hz; u.tampa.position.z = -hz + Math.cos(a) * hz;
+      dentro.intensity = 60 * e; feixe.material.opacity = 0.42 * Math.max(0, (e - 0.3) / 0.7); brilhoDentro.material.opacity = 0.9 * Math.min(1, e * 3);
     },
     atualizar(t, dt) {
       chama.scale.y = 1.8 + Math.sin(t * 13) * 0.25; luzVela.intensity = 3 + Math.sin(t * 11) * 0.5;

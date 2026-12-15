@@ -63,20 +63,14 @@ export function criarEscritorio(palco) {
 
   // ----- base, piso e paredes -----
   caixa(LX + 0.7, 0.5, LZ + 0.7, cremeFosco, g, 0, -0.27, 0, 0.16);
-  const piso = peca(new THREE.BoxGeometry(LX, 0.06, LZ), mat.madeira('#a67b52', 4.2, 3, 7), g, 0, 0.0, 0); piso.castShadow = false;
-  const parede = mat.damasco('#e4d9c8', '#d3c4a9', 17, 4.4), paredeL = mat.damasco('#e4d9c8', '#d3c4a9', 12, 4.4);
+  const piso = peca(new THREE.BoxGeometry(LX, 0.06, LZ), mat.madeira('#c9995f', 4.2, 3, 7), g, 0, 0.0, 0); piso.castShadow = false;
+  const parede = new THREE.MeshStandardMaterial({ color: '#f6f1e9', roughness: 0.92 }), paredeL = parede, branco = new THREE.MeshStandardMaterial({ color: '#f7f5f0', roughness: 0.55 }), grafite = new THREE.MeshStandardMaterial({ color: '#26282b', roughness: 0.45 });
   const pf = peca(new THREE.PlaneGeometry(LX, ALT), parede, g, 0, ALT / 2, -LZ / 2 + 0.001); pf.castShadow = false;
   const pl = peca(new THREE.PlaneGeometry(LZ, ALT), paredeL, g, -LX / 2 + 0.001, ALT / 2, 0); pl.rotation.y = Math.PI / 2; pl.castShadow = false;
   caixa(LX + 0.7, ALT + 0.2, 0.34, cremeFosco, g, 0, ALT / 2 - 0.05, -LZ / 2 - 0.17, 0.12);
   caixa(0.34, ALT + 0.2, LZ + 0.36, cremeFosco, g, -LX / 2 - 0.17, ALT / 2 - 0.05, -0.17, 0.12);
   caixa(LX, 0.22, 0.05, mat.madeira('#efe6d8', 4, 0.2), g, 0, 0.14, -LZ / 2 + 0.03, 0.01);
   caixa(0.05, 0.22, LZ, mat.madeira('#efe6d8', 3, 0.2), g, -LX / 2 + 0.03, 0.14, 0, 0.01);
-  // faixa marrom da Dona Deôla na parede (lambri)
-  caixa(LX, 1.05, 0.04, mat.madeira('#7a4a28', 5, 0.4), g, 0, 0.6, -LZ / 2 + 0.03, 0.01);
-  caixa(0.04, 1.05, LZ, mat.madeira('#7a4a28', 4, 0.4), g, -LX / 2 + 0.03, 0.6, 0, 0.01);
-  caixa(LX, 0.06, 0.07, mat.madeira('#d8bd8b', 4, 0.2), g, 0, 1.14, -LZ / 2 + 0.05, 0.01);
-  caixa(0.07, 0.06, LZ, mat.madeira('#d8bd8b', 3, 0.2), g, -LX / 2 + 0.05, 1.14, 0, 0.01);
-
   // ----- tapete de tricô na área de convivência -----
   const tapete = peca(new THREE.CylinderGeometry(2.5, 2.5, 0.035, 60), mat.trico('#F5EBDD', 'losangos', '#d8a26a', '#A33D3D', 6, 6), g, 0.6, 0.05, 4.1); tapete.castShadow = false; tapete.scale.z = 0.72;
   peca(new THREE.TorusGeometry(2.5, 0.03, 8, 80).rotateX(Math.PI / 2), mat.tecido('la', '#643719', 8, 1), g, 0.6, 0.06, 4.1).scale.z = 0.72;
@@ -123,26 +117,25 @@ export function criarEscritorio(palco) {
     const tl = new THREE.TextureLoader(), cor = tl.load('/texturas/neve_cor.jpg'), rug = tl.load('/texturas/neve_rug.jpg'); cor.colorSpace = THREE.SRGBColorSpace;
     return new THREE.MeshStandardMaterial({ map: cor, roughnessMap: rug, bumpMap: rug, bumpScale: 0.6, roughness: 1 });
   })();
-  function janela(x) {
-    const j = new THREE.Group(); j.position.set(x, 2.55, -LZ / 2 + 0.03); g.add(j);
+  function janela(zj) {
+    const madeira = branco; // esquadria branca
+    const j = new THREE.Group(); j.position.set(-LX / 2 + 0.03, 2.55, zj); j.rotation.y = Math.PI / 2; g.add(j);
     const vidro = peca(new THREE.PlaneGeometry(1.5, 2.2), matCeu, j, 0, 0, 0.0); vidro.castShadow = false;
     for (const [w, h, px, py] of [[1.7, 0.1, 0, 1.15], [1.7, 0.1, 0, -1.15], [0.1, 2.4, -0.8, 0], [0.1, 2.4, 0.8, 0], [0.05, 2.3, 0, 0], [1.6, 0.05, 0, 0.38], [1.6, 0.05, 0, -0.38]]) caixa(w, h, 0.1, madeira, j, px, py, 0.05, 0.015);
     caixa(1.9, 0.07, 0.24, madeira, j, 0, -1.22, 0.12, 0.02);
     peca(new THREE.SphereGeometry(0.5, 20, 10).scale(1.75, 0.14, 0.2), neve, j, 0, -1.16, 0.12);
-    cil(0.035, 0.035, 2.5, madeira, j, 0, 1.42, 0.22).rotation.z = Math.PI / 2;
-    for (const s of [-1, 1]) {
-      peca(new THREE.SphereGeometry(0.06, 12, 10), madeira, j, s * 1.27, 1.42, 0.22);
-      const pano = new THREE.PlaneGeometry(0.62, 2.75, 28, 10), p = pano.attributes.position;
-      for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 0.62 + 0.5, v = p.getY(i) / 2.75 + 0.5; p.setZ(i, Math.sin(u * Math.PI * 7) * 0.05 * (0.7 + 0.3 * (1 - v))); p.setX(i, p.getX(i) * (0.82 + 0.18 * (1 - v))); }
-      pano.computeVertexNormals(); const cortina = peca(pano, linho, j, s * 0.86, 0.02, 0.22); cortina.material.side = THREE.DoubleSide;
-    }
+    // persiana horizontal entreaberta (dá para ver a neve lá fora)
+    caixa(1.66, 0.07, 0.07, grafite, j, 0, 1.08, 0.13, 0.01);
+    { const N = 17, lam = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.012, 0.075), new THREE.MeshStandardMaterial({ color: '#4b4038', roughness: 0.6 }), N), m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), 0.5);
+      for (let i = 0; i < N; i++) { m4.compose(V(0, 1.0 - i * 0.128, 0.13), q, V(1, 1, 1)); lam.setMatrixAt(i, m4); } lam.castShadow = true; j.add(lam);
+      for (const sx of [-0.55, 0.55]) cil(0.004, 0.004, 2.1, mat.plastico('#d8d2c8', 0.8), j, sx, 0, 0.135, 5); }
     // guirlanda de luzinhas no alto da janela
     for (let i = 0; i < 11; i++) { const u = i / 10, l = peca(new THREE.SphereGeometry(0.035, 8, 6), mat.luz(i % 2 ? '#ffd28a' : '#ffb38a', 2.2), j, -1.25 + u * 2.5, 1.32 - Math.sin(u * Math.PI) * 0.18, 0.26); l.castShadow = false; luzinhas.push(l.material); }
     pontos.push(marcar(vidro, 'janela', 'Janela', 'Alternar dia e noite'));
     return j;
   }
   const luzinhas = [];
-  for (const x of [-4.4, 0.4, 6.7]) janela(x);
+  for (const zj of [-2.4, 1.2]) janela(zj);
 
   // ----- placa Dona Deôla · Amigo Secreto RH -----
   const placa = new THREE.Group(); placa.position.set(3.6, 3.35, -LZ / 2 + 0.07); g.add(placa);
@@ -161,7 +154,7 @@ export function criarEscritorio(palco) {
   for (let i = 0; i < 2; i++) { const ramo = peca(new THREE.SphereGeometry(0.2, 10, 8).scale(1.6, 0.4, 0.5), mat.plastico('#2f5a37', 0.8), lacoPlaca, (i ? 1 : -1) * 0.42, -0.02, -0.03); ramo.rotation.z = (i ? -1 : 1) * 0.15; }
 
   // ----- relógio de parede -----
-  const relogio = new THREE.Group(); relogio.position.set(-2.0, 3.75, -LZ / 2 + 0.06); g.add(relogio);
+  const relogio = new THREE.Group(); relogio.position.set(0.35, 3.75, -LZ / 2 + 0.06); g.add(relogio);
   cil(0.42, 0.42, 0.08, madeiraEscura, relogio, 0, 0, 0, 40).rotation.x = Math.PI / 2;
   const mostrador = textura(256, 256, (x) => { x.fillStyle = '#f7f0e3'; x.fillRect(0, 0, 256, 256); x.fillStyle = '#643719'; x.font = `700 28px ${FONTE_TITULO}`; x.textAlign = 'center'; x.textBaseline = 'middle'; for (let i = 1; i <= 12; i++) x.fillText(String(i), 128 + Math.sin(i * Math.PI / 6) * 96, 128 - Math.cos(i * Math.PI / 6) * 96); });
   peca(new THREE.CircleGeometry(0.36, 40), new THREE.MeshStandardMaterial({ map: mostrador, roughness: 0.7 }), relogio, 0, 0, 0.045).castShadow = false;
@@ -185,25 +178,39 @@ export function criarEscritorio(palco) {
 
   // ----- estações de trabalho da equipe (uma mesa com o nome de cada pessoa) -----
   const MESAS = [
-    { dono: 'marcia', x: -3.4, z: -2.3, sentada: true }, { dono: 'diego', x: -0.9, z: -2.3, sentada: true }, { dono: 'samyra', x: 1.6, z: -2.3, sentada: true },
-    { dono: 'camila', x: -3.4, z: 1.0, sentada: true }, { dono: 'joao', x: -0.9, z: 1.0, sentada: true }, { dono: 'debora', x: 1.6, z: 1.0, sentada: false }, { dono: 'werica', x: 4.1, z: 1.0, sentada: false },
+    { dono: 'marcia', x: -3.4, z: -3.9, sentada: true }, { dono: 'diego', x: -0.9, z: -3.9, sentada: true }, { dono: 'samyra', x: 1.6, z: -3.9, sentada: true },
+    { dono: 'camila', x: -3.4, z: 1.3, sentada: true }, { dono: 'joao', x: -0.9, z: 1.3, sentada: true }, { dono: 'debora', x: 1.6, z: 1.3, sentada: false }, { dono: 'werica', x: 4.1, z: 1.3, sentada: false },
   ];
-  const tampoMesa = mat.madeira('#c49a6c', 2, 0.9), estofado = mat.tecido('veludo', '#a8393a', 2, 2);
+  const tampoMesa = mat.madeira('#c49a6c', 2, 0.9), tampoBranco = new THREE.MeshPhysicalMaterial({ color: '#f5f3ee', roughness: 0.35, clearcoat: 0.3, clearcoatRoughness: 0.5 }), estofado = mat.tecido('linho', '#2c2e31', 3, 3);
   function cadeira(pai, x, z) {
     const c = new THREE.Group(); c.position.set(x, 0, z); pai.add(c);
-    caixa(0.62, 0.12, 0.58, estofado, c, 0, 0.52, 0, 0.05); caixa(0.58, 0.5, 0.11, estofado, c, 0, 0.92, -0.3, 0.05).rotation.x = -0.1;
-    cil(0.035, 0.035, 0.36, cromo, c, 0, 0.3, 0); cil(0.06, 0.06, 0.12, mat.plastico('#2a2a2a', 0.4), c, 0, 0.16, 0);
-    for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5, perna = cil(0.025, 0.025, 0.4, cromo, c, Math.sin(a) * 0.2, 0.1, Math.cos(a) * 0.2, 8); perna.rotation.set(Math.PI / 2 - 0.15, a, 0, 'YXZ'); peca(new THREE.SphereGeometry(0.045, 10, 8), mat.plastico('#1f1f1f', 0.4), c, Math.sin(a) * 0.38, 0.05, Math.cos(a) * 0.38); }
+    caixa(0.6, 0.1, 0.56, estofado, c, 0, 0.53, 0, 0.05);
+    const enc = peca(new THREE.CylinderGeometry(0.62, 0.62, 0.78, 20, 1, true, Math.PI - 0.5, 1.0), estofado, c, 0, 1.05, 0.32); enc.material.side = THREE.DoubleSide; enc.rotation.x = -0.08; // encosto em tela, curvo
+    peca(new THREE.TorusGeometry(0.62, 0.018, 6, 16, 1.0).rotateX(Math.PI / 2).rotateY(Math.PI / 2 + 0.5 - 1.0), grafite, c, 0, 1.44, 0.32);
+    caixa(0.06, 0.4, 0.05, grafite, c, 0, 0.72, -0.3, 0.02);
+    for (const sx of [-1, 1]) { caixa(0.05, 0.2, 0.05, grafite, c, sx * 0.31, 0.68, -0.05, 0.02); caixa(0.07, 0.035, 0.3, grafite, c, sx * 0.31, 0.79, 0.0, 0.015); }
+    cil(0.03, 0.03, 0.36, cromo, c, 0, 0.3, 0); cil(0.055, 0.055, 0.12, grafite, c, 0, 0.16, 0);
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5, perna = cil(0.022, 0.028, 0.4, grafite, c, Math.sin(a) * 0.2, 0.1, Math.cos(a) * 0.2, 8); perna.rotation.set(Math.PI / 2 - 0.15, a, 0, 'YXZ'); peca(new THREE.SphereGeometry(0.042, 10, 8), mat.plastico('#151515', 0.4), c, Math.sin(a) * 0.38, 0.05, Math.cos(a) * 0.38); }
     return c;
   }
+  // monitor preto de escritório, ao lado de quem senta (não cobre o rosto na vista principal)
+  function monitor(pai, x, y, z, rot, telaTex) {
+    const m = new THREE.Group(); m.position.set(x, y, z); m.rotation.y = rot; pai.add(m);
+    caixa(0.24, 0.015, 0.17, grafite, m, 0, 0.008, 0, 0.006); caixa(0.035, 0.2, 0.03, grafite, m, 0, 0.11, -0.03, 0.01);
+    caixa(0.62, 0.38, 0.03, grafite, m, 0, 0.36, 0, 0.012);
+    const t = telaTex || telaPadrao; peca(new THREE.PlaneGeometry(0.58, 0.33), new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.75, roughness: 0.25 }), m, 0, 0.365, 0.017).castShadow = false;
+    return m;
+  }
+  const telaPadrao = textura(320, 184, (x, w, h) => { x.fillStyle = '#f4f1ea'; x.fillRect(0, 0, w, h); x.fillStyle = '#643719'; x.fillRect(0, 0, w, 22); x.fillStyle = '#eadbc8'; x.fillRect(0, 22, 70, h); x.fillStyle = '#f07d32'; x.fillRect(84, 36, 90, 12); x.fillStyle = '#d9cfbf'; for (let i = 0; i < 6; i++) x.fillRect(84, 60 + i * 18, 150 + (i * 37) % 70, 8); x.fillStyle = '#f07d32'; x.fillRect(250, 150, 54, 16); });
+  const teclado = (pai, x, y, z) => { caixa(0.42, 0.018, 0.14, grafite, pai, x, y + 0.01, z, 0.006); peca(new THREE.SphereGeometry(0.03, 10, 8).scale(1, 0.5, 1.5), grafite, pai, x + 0.32, y + 0.012, z); };
   const NOMES = { marcia: ['Márcia', 'Gerente do RH'], diego: ['Diego', 'Coordenador do RH'], camila: ['Camila', 'Tecnologia e Processos'], debora: ['Débora', 'Uniformes'], joao: ['João', 'Tecnologia e Processos'], samyra: ['Samyra', 'Recrutamento e Seleção'], werica: ['Wérica', 'Benefícios'] };
   let luminaria = null, lampada = null, luzMesa = null;
   for (const m of MESAS) {
     const mesa = new THREE.Group(); mesa.position.set(m.x, 0, m.z); g.add(mesa); m.grupo = mesa;
-    caixa(1.9, 0.07, 0.85, tampoMesa, mesa, 0, 0.92, 0, 0.02);
-    for (const [x, z] of [[-0.88, -0.36], [0.88, -0.36], [-0.88, 0.36], [0.88, 0.36]]) caixa(0.07, 0.88, 0.07, madeira, mesa, x, 0.44, z, 0.012);
-    caixa(1.7, 0.4, 0.03, madeira, mesa, 0, 0.66, 0.37, 0.01); // painel frontal
-    caixa(0.5, 0.55, 0.7, mat.madeira('#b08257', 0.5, 0.6), mesa, 0.62, 0.6, 0, 0.02); peca(new THREE.SphereGeometry(0.025, 8, 6), mat.ouro(), mesa, 0.62, 0.72, 0.36);
+    caixa(1.9, 0.05, 0.85, tampoBranco, mesa, 0, 0.93, 0, 0.015);
+    for (const sx of [-0.92, 0.92]) caixa(0.04, 0.9, 0.8, branco, mesa, sx, 0.45, 0, 0.012); // laterais em painel
+    caixa(1.8, 0.5, 0.03, branco, mesa, 0, 0.62, 0.38, 0.01); // painel frontal
+    caixa(0.46, 0.62, 0.66, branco, mesa, 0.66, 0.34, -0.02, 0.015); for (const yy of [0.2, 0.42]) { caixa(0.4, 0.004, 0.005, grafite, mesa, 0.66, yy + 0.11, -0.352, 0.002); caixa(0.14, 0.015, 0.015, cromo, mesa, 0.66, yy + 0.02, -0.36, 0.005); } // gaveteiro (voltado para quem senta)
     // plaquinha com o nome, virada para a frente da sala
     const [nome, cargo] = NOMES[m.dono];
     const tex = textura(512, 160, (x, w, h) => { x.fillStyle = '#643719'; x.beginPath(); x.roundRect(0, 0, w, h, 26); x.fill(); x.fillStyle = '#fbf4e8'; x.textAlign = 'center'; x.font = `700 70px ${FONTE_TITULO}`; x.fillText(nome.toUpperCase(), w / 2, 80); x.fillStyle = '#f9b487'; x.font = `500 30px ${FONTE_TEXTO}`; x.fillText(cargo, w / 2, 128); });
@@ -214,6 +221,7 @@ export function criarEscritorio(palco) {
     m.assento = V(m.x, 0, m.z - 0.78); m.emPe = V(m.x - 0.1, 0, m.z - 0.68);
     // objetos de cada pessoa
     const y = 0.955;
+    if (['marcia', 'diego', 'samyra', 'werica'].includes(m.dono)) { monitor(mesa, 0.6, y, 0.08, Math.PI + 0.45); teclado(mesa, 0.05, y, -0.2); }
     if (m.dono === 'marcia') { const p = criarObjeto('prancheta'); p.position.set(0.2, y + 0.01, -0.05); p.rotation.x = -Math.PI / 2; p.rotation.z = 0.3; mesa.add(p); planta(mesa, 0.72, y, -0.2, 0.7); canecaMesa(mesa, -0.75, y, -0.1, '#f07d32'); }
     if (m.dono === 'diego') { papeis(mesa, 0.15, y, -0.05); const cn = canecaMesa(mesa, 0.6, y, 0.05, '#f07d32'); pontos.push(marcar(cn, 'caneca', 'Caneca do Diego', 'Movido a café e planilhas')); }
     if (m.dono === 'samyra') { papeis(mesa, -0.05, y, -0.05, 6); papeis(mesa, 0.45, y, 0.05, 3); planta(mesa, -0.78, y, -0.2, 0.65); }
@@ -227,15 +235,11 @@ export function criarEscritorio(palco) {
       luzMesa = new THREE.PointLight('#ffb070', 5, 4, 2); luzMesa.position.set(-0.3, 0.4, 0.2); luminaria.add(luzMesa);
       pontos.push(marcar(luminaria, 'luminaria', 'Luminária da Camila', 'Acender e apagar'));
     }
-    if (m.dono === 'joao') { // computador retrô (abre o perfil)
-      const pc = new THREE.Group(); pc.position.set(0.05, y, -0.15); pc.scale.setScalar(0.8); mesa.add(pc);
-      const bege = mat.plastico('#e9e2d2', 0.55);
-      caixa(0.95, 0.16, 0.8, bege, pc, 0, 0.08, 0, 0.02); caixa(0.86, 0.72, 0.7, bege, pc, 0, 0.56, -0.03, 0.06);
-      caixa(0.7, 0.54, 0.04, mat.plastico('#2a2a2a', 0.3), pc, 0, 0.58, 0.33, 0.03);
-      const telaPc = textura(320, 240, (x) => { x.fillStyle = '#3a1e0b'; x.fillRect(0, 0, 320, 240); x.fillStyle = '#f07d32'; x.font = `700 34px ${FONTE_TITULO}`; x.textAlign = 'center'; x.fillText('THE SECRET', 160, 104); x.fillText('OFFICE', 160, 144); x.fillStyle = '#dcb996'; x.font = `500 18px ${FONTE_TEXTO}`; x.fillText('RH · Natal 2026', 160, 182); });
-      peca(new THREE.PlaneGeometry(0.62, 0.46), new THREE.MeshStandardMaterial({ map: telaPc, emissive: '#ffffff', emissiveMap: telaPc, emissiveIntensity: 0.9, roughness: 0.2 }), pc, 0, 0.58, 0.352).castShadow = false;
-      for (const [x, yy, c] of [[0.36, 0.8, '#f1d77a'], [-0.37, 0.36, '#f9b487']]) { const p = peca(new THREE.PlaneGeometry(0.11, 0.11), mat.plastico(c, 0.9), pc, x, yy, 0.356); p.rotation.z = (x + yy) * 0.5; p.castShadow = false; }
-      caixa(0.7, 0.04, 0.24, bege, mesa, 0.05, y + 0.02, 0.28, 0.012);
+    if (m.dono === 'joao') { // estação com dois monitores (abre o perfil)
+      const pc = new THREE.Group(); pc.position.set(0, y, 0); mesa.add(pc);
+      const telaPc = textura(320, 184, (x) => { x.fillStyle = '#3a1e0b'; x.fillRect(0, 0, 320, 184); x.fillStyle = '#f07d32'; x.font = `700 30px ${FONTE_TITULO}`; x.textAlign = 'center'; x.fillText('THE SECRET', 160, 78); x.fillText('OFFICE', 160, 114); x.fillStyle = '#dcb996'; x.font = `500 16px ${FONTE_TEXTO}`; x.fillText('RH · Natal 2026', 160, 146); });
+      monitor(pc, 0.58, 0, 0.1, Math.PI + 0.5); monitor(pc, -0.62, 0, 0.12, Math.PI - 0.55, telaPc); teclado(mesa, 0.0, y, -0.2);
+      for (const [x, c] of [[-0.3, '#f1d77a'], [-0.18, '#f9b487']]) { const pp = caixa(0.09, 0.004, 0.09, mat.plastico(c, 0.9), mesa, x, y + 0.004, 0.2, 0.001); pp.rotation.y = x * 2; }
       pontos.push(marcar(pc, 'computador', 'Computador do João', 'Meu perfil'));
     }
     if (m.dono === 'debora') { pilhaUniformes(mesa, -0.4, y, 0); pilhaUniformes(mesa, 0.05, y, 0.05); pilhaUniformes(mesa, 0.5, y, -0.05); }
@@ -275,23 +279,41 @@ export function criarEscritorio(palco) {
   for (const s of [-1, 1]) { const b = new THREE.Group(); b.position.set(s * 0.9, 0, 0.15); mesinha.add(b); cil(0.24, 0.24, 0.1, mat.tecido('veludo', '#87936E', 1, 1), b, 0, 0.58, 0, 20); cil(0.04, 0.05, 0.5, cromo, b, 0, 0.28, 0, 10); cil(0.2, 0.22, 0.03, cromo, b, 0, 0.02, 0, 20); }
 
   // ----- guarda-roupa, estante, quadro e porta (parede esquerda) -----
-  const guarda = new THREE.Group(); guarda.position.set(-LX / 2 + 0.4, 0, -1.4); guarda.rotation.y = Math.PI / 2; g.add(guarda);
+  const guarda = new THREE.Group(); guarda.position.set(7.75, 0, -LZ / 2 + 0.42); g.add(guarda);
   caixa(1.7, 3.0, 0.75, mat.madeira('#9a6f49', 1, 2), guarda, 0, 1.56, 0, 0.04); caixa(1.82, 0.1, 0.82, madeiraEscura, guarda, 0, 3.1, 0, 0.03);
   for (const s of [-1, 1]) { caixa(0.8, 2.6, 0.04, mat.madeira('#b08257', 0.6, 1.8), guarda, s * 0.41, 1.62, 0.385, 0.02); caixa(0.56, 1.0, 0.02, mat.madeira('#9a6f49', 0.5, 0.8), guarda, s * 0.41, 2.3, 0.41, 0.03); caixa(0.56, 1.0, 0.02, mat.madeira('#9a6f49', 0.5, 0.8), guarda, s * 0.41, 1.1, 0.41, 0.03); peca(new THREE.SphereGeometry(0.035, 10, 8), mat.ouro(), guarda, s * 0.08, 1.65, 0.43); }
   for (const x of [-0.7, 0.7]) for (const z of [-0.28, 0.28]) cil(0.05, 0.035, 0.1, madeiraEscura, guarda, x, 0.05, z, 10);
   const guirlanda = peca(new THREE.TorusGeometry(0.22, 0.05, 10, 30), mat.plastico('#3d6a45', 0.8), guarda, 0, 2.55, 0.45);
   for (let i = 0; i < 7; i++) peca(new THREE.SphereGeometry(0.03, 8, 6), mat.enfeite(i % 2 ? '#A33D3D' : '#D5B47B'), guirlanda, Math.sin(i * 0.9) * 0.22, Math.cos(i * 0.9) * 0.22, 0.045);
   pontos.push(marcar(guarda, 'guarda-roupa', 'Guarda-roupa', 'Personalizar meu personagem'));
-  const estante = new THREE.Group(); estante.position.set(-LX / 2 + 0.28, 0, 1.4); estante.rotation.y = Math.PI / 2; g.add(estante);
+  const estante = new THREE.Group(); estante.position.set(5.95, 0, -LZ / 2 + 0.3); g.add(estante);
   caixa(1.5, 2.6, 0.06, madeira, estante, 0, 1.3, -0.2, 0.01); for (const s of [-1, 1]) caixa(0.07, 2.6, 0.5, madeira, estante, s * 0.75, 1.3, 0, 0.015);
   for (let n = 0; n < 5; n++) caixa(1.5, 0.06, 0.5, madeira, estante, 0, 0.06 + n * 0.63, 0, 0.012);
   let sd = 3; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   for (let n = 0; n < 4; n++) { let x = -0.66; while (x < 0.6) { const w = 0.05 + rnd() * 0.07, h = 0.36 + rnd() * 0.18; if (rnd() < 0.82) { const l = caixa(w, h, 0.3, mat.tecido('linho', corLivro[Math.floor(rnd() * 6)], 1, 1), estante, x + w / 2, 0.09 + n * 0.63 + h / 2, 0.02, 0.008); if (rnd() < 0.12) l.rotation.z = 0.22; } x += w + 0.008; } }
   caixa(0.4, 0.3, 0.32, mat.papel('listras', '#e9dcc0', '#c9b48a'), estante, 0.35, 2.76, 0.02, 0.02); planta(estante, -0.4, 2.61, 0.02, 0.8);
   pontos.push(marcar(estante, 'estante', 'Estante de arquivos', 'Curiosidades e “Quem será?”'));
-  const quadro = new THREE.Group(); quadro.position.set(-LX / 2 + 0.06, 2.9, -4.3); quadro.rotation.y = Math.PI / 2; g.add(quadro);
-  caixa(0.9, 0.7, 0.06, mat.ouro(), quadro, 0, 0, 0, 0.02); peca(new THREE.PlaneGeometry(0.76, 0.56), mat.papel('estrelas', '#643719', '#D8BD8B', 1.5, 1.2), quadro, 0, 0, 0.035).castShadow = false;
-  const porta = new THREE.Group(); porta.position.set(-LX / 2 - 0.26, 0, 4.4); porta.rotation.y = Math.PI / 2; g.add(porta);
+  // grande quadro abstrato da parede lateral (como o do escritório de verdade)
+  const quadro = new THREE.Group(); quadro.position.set(-3.3, 2.75, -LZ / 2 + 0.05); g.add(quadro);
+  const texQuadro = textura(768, 480, (x, w, h) => { let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const gr = x.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#2c3a3d'); gr.addColorStop(0.5, '#8a5a34'); gr.addColorStop(1, '#31404a'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
+    const cores = ['#d98a3a', '#f0b25a', '#a8442a', '#3f6f78', '#e8d2a6', '#5a2f1c', '#c9683a', '#27444f', '#f3e3c4'];
+    for (let i = 0; i < 150; i++) { x.globalAlpha = 0.35 + r() * 0.5; x.fillStyle = cores[Math.floor(r() * cores.length)]; const bw = 14 + r() * 70, bh = 30 + r() * 200, bx = r() * w, by = h - bh - r() * h * 0.45; x.fillRect(bx, by, bw, bh); }
+    for (let i = 0; i < 60; i++) { x.globalAlpha = 0.25; x.fillStyle = r() < 0.5 ? '#fff4d8' : '#1d2a30'; x.fillRect(r() * w, r() * h, 2 + r() * 5, 20 + r() * 120); } x.globalAlpha = 1; });
+  caixa(3.7, 2.3, 0.07, mat.ouro(), quadro, 0, 0, 0, 0.02); caixa(3.56, 2.16, 0.075, grafite, quadro, 0, 0, 0.004, 0.01);
+  peca(new THREE.PlaneGeometry(3.48, 2.08), new THREE.MeshStandardMaterial({ map: texQuadro, roughness: 0.75 }), quadro, 0, 0, 0.045).castShadow = false;
+  // armários baixos brancos sob as janelas, com impressora, bandejas e plantas
+  const arm = new THREE.Group(); arm.position.set(-LX / 2 + 0.36, 0, -0.6); arm.rotation.y = Math.PI / 2; g.add(arm);
+  caixa(5.2, 0.92, 0.6, branco, arm, 0, 0.5, 0, 0.015); caixa(5.26, 0.04, 0.64, tampoBranco, arm, 0, 0.98, 0, 0.012); caixa(5.2, 0.06, 0.56, grafite, arm, 0, 0.03, 0, 0.01);
+  for (let i = 0; i < 6; i++) { const px = -2.17 + i * 0.868; caixa(0.84, 0.82, 0.012, branco, arm, px, 0.5, 0.305, 0.006); caixa(0.012, 0.16, 0.02, cromo, arm, px + (i % 2 ? -0.34 : 0.34), 0.62, 0.32, 0.004); }
+  const imp = new THREE.Group(); imp.position.set(1.5, 1.0, 0); arm.add(imp); // multifuncional
+  caixa(0.62, 0.3, 0.5, new THREE.MeshStandardMaterial({ color: '#e6e4df', roughness: 0.5 }), imp, 0, 0.15, 0, 0.03); caixa(0.62, 0.07, 0.5, grafite, imp, 0, 0.335, 0, 0.02); caixa(0.56, 0.05, 0.4, new THREE.MeshStandardMaterial({ color: '#d9d6cf', roughness: 0.5 }), imp, 0, 0.395, -0.02, 0.02); caixa(0.4, 0.012, 0.22, mat.plastico('#fbf7ee', 0.9), imp, 0, 0.08, 0.3, 0.004); caixa(0.14, 0.05, 0.01, new THREE.MeshStandardMaterial({ color: '#1c2a33', emissive: '#3fa7c9', emissiveIntensity: 0.5 }), imp, 0.2, 0.3, 0.252, 0.003);
+  for (let i = 0; i < 3; i++) caixa(0.34, 0.035, 0.26, mat.plastico('#b8322f', 0.5), arm, 0.6, 1.02 + i * 0.045, 0.02, 0.008); // bandejas vermelhas
+  planta(arm, -0.35, 1.0, 0, 0.9); planta(arm, -1.9, 1.0, 0.02, 1.15); planta(arm, 2.35, 1.0, 0, 0.7); papeis(arm, -1.1, 1.0, 0.02, 5);
+  // ar-condicionado de parede, um de cada lado das janelas
+  for (const za of [-4.75, 3.45]) { const ac = new THREE.Group(); ac.position.set(-LX / 2 + 0.16, 3.45, za); ac.rotation.y = Math.PI / 2; g.add(ac);
+    caixa(1.15, 0.62, 0.3, new THREE.MeshStandardMaterial({ color: '#ecebe6', roughness: 0.5 }), ac, 0, 0, 0, 0.04); for (let i = 0; i < 7; i++) caixa(0.98, 0.016, 0.02, new THREE.MeshStandardMaterial({ color: '#c9c7c0', roughness: 0.6 }), ac, 0, 0.2 - i * 0.055, 0.152, 0.004); caixa(0.98, 0.07, 0.03, grafite, ac, 0, -0.24, 0.15, 0.01); }
+  const porta = new THREE.Group(); porta.position.set(-LX / 2 - 0.26, 0, 5.15); porta.rotation.y = Math.PI / 2; g.add(porta);
   caixa(1.2, 2.7, 0.08, mat.madeira('#7a563a', 0.8, 2), porta, 0, 1.38, 0.3, 0.02); for (const yy of [0.75, 1.95]) caixa(0.8, 0.9, 0.03, mat.madeira('#86674F', 0.6, 0.8), porta, 0, yy, 0.345, 0.03);
   peca(new THREE.SphereGeometry(0.05, 12, 10), mat.ouro(), porta, 0.45, 1.3, 0.37);
   const guirlandaPorta = peca(new THREE.TorusGeometry(0.2, 0.05, 10, 30), mat.plastico('#3d6a45', 0.8), porta, 0, 2.2, 0.38);
@@ -409,9 +431,9 @@ export function criarEscritorio(palco) {
       animar.push((t) => { meia.rotation.z = Math.sin(t * 1.1 + i) * 0.025; });
     });
     k('wreath-decorated', 0.75, 0, 2.55, 0.4, 0, porta); // guirlanda na porta
-    k('nutcracker', 1.0, -LX / 2 + 0.55, 0.03, 5.5, Math.PI / 2);
+    k('nutcracker', 1.0, -LX / 2 + 0.55, 0.03, 4.1, Math.PI / 2);
     for (const [n, x, z, r] of [['gingerbread-man', 0.2, -0.05, 0.4], ['gingerbread-woman', -0.05, 0.25, -0.3], ['candy-cane-red', -0.3, 0.05, 1.2]]) k(n, n.startsWith('candy') ? 0.1 : 0.16, x, 0.93, z, r, mesinha).rotation.x = n.startsWith('candy') ? -Math.PI / 2 : 0;
-    for (const x of [-4.4, 0.4, 6.7]) for (const [n, dx, dy] of [['snowflake-a', -0.45, 0.5], ['snowflake-b', 0.15, 0.2], ['snowflake-c', 0.5, 0.65]]) { const f = k(n, 0.2, x + dx, 2.55 + dy, -LZ / 2 + 0.35, 0, g, false); if (f) animar.push((t) => { f.rotation.y = Math.sin(t * 0.7 + dx * 5) * 0.6; }); }
+    for (const zj of [-2.4, 1.2]) for (const [n, dx, dy] of [['snowflake-a', -0.45, 0.5], ['snowflake-b', 0.15, 0.2], ['snowflake-c', 0.5, 0.65]]) { const f = k(n, 0.2, -LX / 2 + 0.4, 2.55 + dy, zj + dx, Math.PI / 2, g, false); if (f) animar.push((t) => { f.rotation.y = Math.sin(t * 0.7 + dx * 5) * 0.6; }); }
   }).catch(() => {});
   function atualizarTrem(dt, red) {
     if (!trem.length) return; uTrem = (uTrem + (velTrem * (red ? 0.4 : 1)) * dt) % 1; apito = Math.max(0, apito - dt);
@@ -490,7 +512,7 @@ export function criarEscritorio(palco) {
   for (const m of MESAS) { ret(m.x - 0.95, m.z - 0.43, m.x + 0.95, m.z + 0.43); if (!m.sentada) circ(m.x + 0.95, m.z - 1.0, 0.3); }
   ret(2.4, Z0, 4.8, Z0 + 0.85); circ(6.5, -3.0, 0.55); circ(5.6, -2.85, 0.22); circ(7.4, -2.85, 0.22);
   circ(ARV.x, ARV.z, 1.35); ret(-8.6, -6.2, -5.2, -2.45);
-  ret(X0, -2.3, X0 + 0.8, -0.5); ret(X0, 0.6, X0 + 0.6, 2.2); circ(7.7, 2.6, 0.45); circ(7.4, 4.9, 0.45);
+  ret(X0, -3.25, X0 + 0.7, 2.05); ret(5.15, Z0, 6.75, Z0 + 0.6); ret(6.85, Z0, 8.65, Z0 + 0.85); circ(7.7, 2.6, 0.45); circ(7.4, 4.9, 0.45);
   const livre = (i, k) => i >= 0 && k >= 0 && i < NX && k < NZ && !bloqueado[k * NX + i];
   const celula = (x, z) => [Math.floor((x - X0) / CEL), Math.floor((z - Z0) / CEL)];
   const centro = (i, k) => V(X0 + (i + 0.5) * CEL, 0, Z0 + (k + 0.5) * CEL);

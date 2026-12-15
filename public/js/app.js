@@ -382,8 +382,8 @@ async function revelacao() {
     const u = sala.caixa.userData; som.efeito('tambor');
     palco.voar(...sala.vistas.perto, 2.6); await tween(2.4, (k) => { sala.amb.intensity = 0.32 - 0.22 * k; sala.foco.intensity = 60 - 30 * k; });
     if (!pulou) await tween(1.5, (k) => { sala.caixa.rotation.z = Math.sin(k * 26) * 0.05 * Math.sin(k * Math.PI); sala.caixa.position.y = 1.06 + Math.abs(Math.sin(k * 13)) * 0.03 * Math.sin(k * Math.PI); });
-    som.efeito('papel'); if (!pulou) await tween(1.1, (k) => sala.soltarLaco(k)); sala.soltarLaco(1);
-    som.efeito('magia'); const subir = tween(2.0, (k) => sala.abrirTampa(k));
+    som.efeito('papel'); if (!pulou) await tween(0.9, (k) => sala.soltarLaco(k)); sala.soltarLaco(0);
+    som.efeito('magia'); const subir = tween(2.2, (k) => sala.abrirTampa(k));
     await espera(600); sala.soltarParticulas(); await subir;
     ctx.boneco?.descartar(); if (ctx.boneco) sala.grupo.remove(ctx.boneco.grupo);
     const b = ctx.boneco = criarBoneco(avatarDe(d.pessoa)); sala.grupo.add(b.grupo); b.grupo.position.set(0, 1.2, 0); b.grupo.scale.setScalar(0.01);
