@@ -207,8 +207,9 @@ async function integracao(passo) {
   if (passo === 0) {
     const { el } = painel(`${trilha(0)}<p class="sub">Seu convite chegou</p><h1>${esc(eu.nome.split(' ')[0])}, o escritório está esperando por você</h1>
       <p>Em poucos passos você cria seu personagem, conta três curiosidades e deixa dicas de presente para quem tirar o seu nome.</p><p class="pequeno">Leva uns 5 minutos. Dá para mudar tudo depois.</p>
-      <div class="linha fim"><button class="btn" id="ir">Bora virar bonequinho!</button></div>`, { semFechar: true, veu: false });
+      <div class="linha fim">${eu.admin ? '<button class="btn claro" id="org">Organização: convites e sorteio</button>' : ''}<button class="btn" id="ir">Bora virar bonequinho!</button></div>`, { semFechar: true, veu: false });
     $('#ir', el).onclick = () => integracao(1);
+    if (eu.admin) $('#org', el).onclick = () => abrirAdmin(ctx, entrar);
   } else if (passo === 1) {
     if (!ctx.palco) return integracao(2);
     abrirCamarim(ctx, { cabecalho: trilha(1), aoSalvar: () => integracao(2) });
