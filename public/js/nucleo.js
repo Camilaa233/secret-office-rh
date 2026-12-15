@@ -1,5 +1,6 @@
 // Peças comuns da interface: pedidos ao servidor, painéis de papel, avisos e ícones.
 import { som } from './audio.js';
+import { emDemo, respostaDemo } from './demo.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -7,6 +8,7 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const reais = (v) => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
 
 export async function api(metodo, caminho, corpo) {
+  if (emDemo()) return respostaDemo(metodo, caminho, corpo); // modo teste: nada vai para o servidor
   let r;
   try { r = await fetch(caminho, { method: metodo, headers: corpo ? { 'Content-Type': 'application/json' } : {}, body: corpo ? JSON.stringify(corpo) : undefined, credentials: 'same-origin' }); }
   catch { throw new Error('Sem conexão. Confira a internet e tente de novo.'); }

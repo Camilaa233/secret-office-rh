@@ -234,3 +234,10 @@ body.calmo .som-global .som-barras i{animation:none!important}
 .regra{background:var(--marrom)}
 .contagem div{background:var(--marrom)}
 .trilha li.feito .pacote{background:var(--natal)}
+
+/* modo teste */
+.teste-entrada{margin-top:1.1em;padding:14px 16px;border:1.5px dashed var(--damasco);border-radius:16px;background:var(--pessego);display:grid;gap:6px}
+.teste-entrada b{font-family:var(--titulo);text-transform:uppercase;color:var(--marrom);font-size:.9rem}
+.teste-entrada span{font-size:.9rem;color:var(--tinta-suave)}
+.teste-entrada .btn{justify-self:start;margin-top:4px}
+.pilula.teste{background:var(--laranja);color:var(--cafe);border-color:transparent;font-weight:700}

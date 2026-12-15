@@ -10,6 +10,7 @@ import { criarNeve } from './neve.js';
 import { $, $$, esc, reais, api, avisar, painel, limparTelas, aoEnviar, confirmar, icone } from './nucleo.js';
 import { abrirCamarim } from './camarim.js';
 import { abrirAdmin } from './admin.js';
+import { emDemo, ligarDemo, desligarDemo } from './demo.js';
 
 const ui = $('#ui'), rotulo = $('#rotulo');
 const lembrar = { ler: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, gravar: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } } };
@@ -157,7 +158,9 @@ function telaEntrada() {
     <p class="erro" role="alert"></p><div class="linha fim"><button class="btn" type="submit">Entrar no escritório</button></div></form>
     <p class="pequeno" style="margin-top:1em">Primeiro acesso? Use o link de convite enviado pela organização. Esqueceu a senha? Peça um novo convite.</p>
     ${ctx.estado.precisaConfigurar ? '<p><button class="link" id="cfg">Sou da organização: fazer a primeira configuração</button></p>' : ''}
+    <div class="teste-entrada"><b>Só quer conhecer?</b><span>Entre no modo teste, sem login. Os dados são de exemplo e nada fica salvo.</span><button class="btn claro" type="button" id="teste">Entrar sem login (teste)</button></div>
     <p><button class="link" id="rever">Rever a abertura</button></p>`, { classe: 'estreita', semFechar: true, veu: false });
+  $('#teste', el).onclick = async () => { ligarDemo(); avisar('Modo teste: os dados são de exemplo e nada é salvo.'); await entrar(); };
   aoEnviar($('form', el), async (d) => { await api('POST', '/api/entrar', d); await entrar(); });
   $('#cfg', el)?.addEventListener('click', telaConfigurar); $('#rever', el).onclick = abertura;
 }
@@ -213,7 +216,7 @@ function hub() {
     return;
   }
   ui.innerHTML = `<div class="topo"><div class="marca"><img src="/marca/icone.png" alt=""><div><b>The Secret Office</b><span>Amigo Secreto RH · Dona Deôla</span></div></div>
-    <div class="pilulas"><span class="pilula" style="cursor:default">Olá, ${esc(eu.nome.split(' ')[0])}</span>${eu.admin ? `<button class="pilula" data-id="admin">Organização</button>` : ''}<button class="pilula" data-id="ajustes" aria-label="Som e ajustes">Som e ajustes</button></div></div>
+    <div class="pilulas">${emDemo() ? '<button class="pilula teste" data-id="porta" title="Sair do modo teste">Modo teste · sair</button>' : ''}<span class="pilula" style="cursor:default">Olá, ${esc(eu.nome.split(' ')[0])}</span>${eu.admin ? `<button class="pilula" data-id="admin">Organização</button>` : ''}<button class="pilula" data-id="ajustes" aria-label="Som e ajustes">Som e ajustes</button></div></div>
     <nav class="doca" aria-label="Menu do escritório">${itens.map(([id, ic, n, novo]) => `<button data-id="${id}" class="${novo ? 'novo' : ''}">${icone[ic]}${n}</button>`).join('')}</nav>`;
   ui.onclick = (ev) => { const b = ev.target.closest('[data-id]'); if (!b) return; som.efeito('clique'); const o = ctx.esc3d.pontos.find((p) => p.userData.ponto.id === b.dataset.id); acionar({ id: b.dataset.id }, o); };
   if (!lembrar.ler('so_dica')) { avisar('Passe o mouse pelos objetos do escritório: muitos deles respondem.'); lembrar.gravar('so_dica', '1'); }
@@ -235,7 +238,8 @@ async function acionar(ponto, obj) {
   if (id === 'modos') return painelModos();
   if (id === 'ajustes') return painelAjustes();
   if (id === 'admin') { ui.replaceChildren(); bloqueado = true; return abrirAdmin(ctx, voltar); }
-  if (id === 'porta') { if (await confirmar('Sair do escritório?', 'Você poderá voltar quando quiser com seu usuário e senha.', 'Sair')) { await api('POST', '/api/sair'); await recarregar(); telaEntrada(); } return; }
+  if (id === 'porta') { if (emDemo()) { if (await confirmar('Sair do modo teste?', 'Os dados de exemplo serão apagados. Para entrar de verdade, use seu usuário e senha.', 'Sair do teste')) { desligarDemo(); ctx.assinaturaElenco = null; await recarregar(); telaEntrada(); } return; }
+    if (await confirmar('Sair do escritório?', 'Você poderá voltar quando quiser com seu usuário e senha.', 'Sair')) { await api('POST', '/api/sair'); await recarregar(); telaEntrada(); } return; }
   await aproximar(obj);
   if (id === 'guarda-roupa') { if (!ctx.palco) return avisar('O camarim precisa do modo 3D, que não abriu neste aparelho.', true); ui.replaceChildren(); return abrirCamarim(ctx, { aoSalvar: voltar, aoSair: voltar }); }
   if (id === 'arvore') { e3?.festejar(); return painelPresentes({ aoFechar: voltar }); }
