@@ -5,9 +5,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 export const MODELOS = {
-  presente: '/modelos/presente.glb', // caixinha "Merry Christmas" (Sketchfab), tampa e laço separados aqui no código
-  kenney: '/modelos/natal_kenney.glb', // Holiday Kit da Kenney (CC0): guirlandas, meias, trenzinho, bonecos de neve...
-  arvorePoly: '/modelos/arvore_poly.glb', // árvore estilizada com presentes (Sketchfab, polycraft)
+  presente: '/assets/models/christmas/presente.glb', // caixinha "Merry Christmas" (Sketchfab), tampa separada no código
+  kenney: '/assets/models/christmas/natal_kenney.glb', // Holiday Kit da Kenney (CC0)
+  arvorePoly: '/assets/models/christmas/arvore_poly.glb', // árvore estilizada com presentes
+  arvore: '/assets/models/christmas/arvore.glb', // árvore principal do escritório
+  cadeira: '/assets/models/office/cadeira.glb', // cadeira ergonômica (materiais aplicados no Blender)
+  computador: '/assets/models/office/computador.glb', // torre + monitor + mouse (tela trocada no Blender)
+  notebook: '/assets/models/office/notebook.glb',
 };
 
 const carregador = new GLTFLoader(); carregador.setMeshoptDecoder(MeshoptDecoder);
@@ -101,4 +105,17 @@ export const kenneyCarregado = () => prepararKenney.p || (prepararKenney.p = pre
 export function kenney(nome, escala = 1, sombra = true) {
   const p = prontos.kenney?.[nome]; if (!p) return null;
   const c = p.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.scale.setScalar(escala); return sombras(c, sombra);
+}
+
+// ---------- modelos genéricos (móveis e equipamentos): clone já centralizado, apoiado no chão e na altura pedida ----------
+const medidas = {};
+export async function modeloCarregado(chave) {
+  const gltf = await carregar(chave);
+  if (!medidas[chave]) { gltf.scene.updateMatrixWorld(true); gltf.scene.traverse((m) => { if (m.isMesh && m.material) m.material.envMapIntensity = 0.85; }); medidas[chave] = { caixa: new THREE.Box3().setFromObject(gltf.scene), cena: gltf.scene }; }
+  return medidas[chave];
+}
+export function modelo(chave, altura, sombra = true) {
+  const d = medidas[chave]; if (!d) return null;
+  const t = d.caixa.getSize(new THREE.Vector3()), c = d.caixa.getCenter(new THREE.Vector3()), o = d.cena.clone(true), e = new THREE.Group(), g = new THREE.Group();
+  o.position.set(-c.x, -d.caixa.min.y, -c.z); e.add(o); e.scale.setScalar(altura / t.y); g.add(e); return sombras(g, sombra);
 }

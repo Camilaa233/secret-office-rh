@@ -208,7 +208,7 @@ async function integracao(passo) {
 // ---------- escritório (tela principal) ----------
 function hub() {
   limparTelas(); mostrarCena('escritorio'); bloqueado = false; const e = ctx.estado, eu = e.eu;
-  ctx.palco?.voar(...vistaGeral(), 1.2);
+  ctx.naEntrada = false; ctx.palco?.voar(...vistaGeral(), 1.2);
   const itens = [['guarda-roupa', 'cabide', 'Personagem'], ['arvore', 'arvore', 'Presentes'], ['estante', 'livro', 'Curiosidades'], ['presentes', 'presente', 'Meu segredo', e.segredo.disponivel && !e.segredo.visto], ['correio', 'carta', 'Correio'], ['relogio', 'relogio', 'Contagem'], ['computador', 'pessoa', 'Perfil'], ['camera', 'camera', 'Foto'], ['modos', 'estrela', 'Modos'], ['porta', 'porta', 'Sair']];
   if (!ctx.palco) {
     const { el } = painel(`<p class="sub">The Secret Office · RH 2026</p><h1>Olá, ${esc(eu.nome.split(' ')[0])}</h1><p class="pequeno">Seu aparelho não conseguiu abrir o escritório em 3D, então aqui está o menu direto. Tudo funciona do mesmo jeito.</p>
@@ -217,7 +217,7 @@ function hub() {
     return;
   }
   ui.innerHTML = `<div class="topo"><div class="marca"><img src="/marca/icone.png" alt=""><div><b>The Secret Office</b><span>Amigo Secreto RH · Dona Deôla</span></div></div>
-    <div class="pilulas">${emDemo() ? '<button class="pilula teste" data-id="porta" title="Sair do modo teste">Modo teste · sair</button>' : ''}<span class="pilula" style="cursor:default">Olá, ${esc(eu.nome.split(' ')[0])}</span>${eu.admin ? `<button class="pilula" data-id="admin">Organização</button>` : ''}<button class="pilula" data-id="ajustes" aria-label="Som e ajustes">Som e ajustes</button></div></div>
+    <div class="pilulas">${emDemo() ? '<button class="pilula teste" data-id="porta" title="Sair do modo teste">Modo teste · sair</button>' : ''}<span class="pilula" style="cursor:default">Olá, ${esc(eu.nome.split(' ')[0])}</span>${eu.admin ? `<button class="pilula" data-id="admin">Organização</button>` : ''}<button class="pilula" data-id="vista">${ctx.naEntrada ? 'Visão geral' : 'Vista da entrada'}</button><button class="pilula" data-id="ajustes" aria-label="Som e ajustes">Som e ajustes</button></div></div>
     <nav class="doca" aria-label="Menu do escritório">${itens.map(([id, ic, n, novo]) => `<button data-id="${id}" class="${novo ? 'novo' : ''}">${icone[ic]}${n}</button>`).join('')}</nav>`;
   ui.onclick = (ev) => { const b = ev.target.closest('[data-id]'); if (!b) return; som.efeito('clique'); const o = ctx.esc3d.pontos.find((p) => p.userData.ponto.id === b.dataset.id); acionar({ id: b.dataset.id }, o); };
   if (!lembrar.ler('so_dica')) { avisar('Passe o mouse pelos objetos do escritório: muitos deles respondem.'); lembrar.gravar('so_dica', '1'); }
@@ -237,6 +237,7 @@ async function acionar(ponto, obj) {
   if (id === 'sino') { som.efeito('sino'); e3.todosOlham(); return; }
   if (id === 'trem') { som.efeito('apito'); e3.apitar(); return avisar('Piuí! O trenzinho do RH passou entregando os presentes.'); }
   if (id === 'pessoa') return ponto.pessoa.eu ? painelEu() : painelColega(ponto.pessoa);
+  if (id === 'vista') { ctx.naEntrada = !ctx.naEntrada; ctx.palco.voar(...(ctx.naEntrada ? e3.vistas.entrada : vistaGeral()), 2.2); const b = $('[data-id=vista]', ui); if (b) b.textContent = ctx.naEntrada ? 'Visão geral' : 'Vista da entrada'; return; }
   if (id === 'modos') return painelModos();
   if (id === 'ajustes') return painelAjustes();
   if (id === 'admin') { ui.replaceChildren(); bloqueado = true; return abrirAdmin(ctx, voltar); }

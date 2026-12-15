@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mat } from './materiais.js';
 import { criarBoneco, criarObjeto } from './boneco.js';
-import { kenneyCarregado, kenney, presenteCarregado, caixinha } from './ativos.js';
+import { kenneyCarregado, kenney, presenteCarregado, caixinha, modeloCarregado, modelo, MODELOS } from './ativos.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const COR = { pinheiro: '#34483C', oliva: '#87936E', vermelho: '#A33D3D', creme: '#F5EBDD', champagne: '#D8BD8B', madeira: '#86674F', ouro: '#D5B47B' };
@@ -63,7 +63,10 @@ export function criarEscritorio(palco) {
 
   // ----- base, piso e paredes -----
   caixa(LX + 0.7, 0.5, LZ + 0.7, cremeFosco, g, 0, -0.27, 0, 0.16);
-  const piso = peca(new THREE.BoxGeometry(LX, 0.06, LZ), mat.madeira('#c9995f', 4.2, 3, 7), g, 0, 0.0, 0); piso.castShadow = false;
+  const texPiso = (u, cor) => { const t = new THREE.TextureLoader().load(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 3.5); t.anisotropy = 8; if (cor) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const piso = peca(new THREE.BoxGeometry(LX, 0.06, LZ), new THREE.MeshStandardMaterial({ map: texPiso('/assets/textures/carvalho_cor.jpg', true), normalMap: texPiso('/assets/textures/carvalho_normal.jpg'), roughnessMap: texPiso('/assets/textures/carvalho_rug.jpg'), roughness: 0.9 }), g, 0, 0.0, 0); piso.castShadow = false;
+  // Teto com luminárias retangulares e as duas paredes "cortadas": só aparecem para quem está DENTRO da sala (vista da entrada).
+  const dentro = (geo, x, y, z, rx, ry, m = parede) => { const p = new THREE.Mesh(geo, m); p.position.set(x, y, z); p.rotation.set(rx, ry, 0); p.receiveShadow = false; g.add(p); return p; };
   const parede = new THREE.MeshStandardMaterial({ color: '#f6f1e9', roughness: 0.92 }), paredeL = parede, branco = new THREE.MeshStandardMaterial({ color: '#f7f5f0', roughness: 0.55 }), grafite = new THREE.MeshStandardMaterial({ color: '#26282b', roughness: 0.45 });
   const pf = peca(new THREE.PlaneGeometry(LX, ALT), parede, g, 0, ALT / 2, -LZ / 2 + 0.001); pf.castShadow = false;
   const pl = peca(new THREE.PlaneGeometry(LZ, ALT), paredeL, g, -LX / 2 + 0.001, ALT / 2, 0); pl.rotation.y = Math.PI / 2; pl.castShadow = false;
@@ -71,6 +74,12 @@ export function criarEscritorio(palco) {
   caixa(0.34, ALT + 0.2, LZ + 0.36, cremeFosco, g, -LX / 2 - 0.17, ALT / 2 - 0.05, -0.17, 0.12);
   caixa(LX, 0.22, 0.05, mat.madeira('#efe6d8', 4, 0.2), g, 0, 0.14, -LZ / 2 + 0.03, 0.01);
   caixa(0.05, 0.22, LZ, mat.madeira('#efe6d8', 3, 0.2), g, -LX / 2 + 0.03, 0.14, 0, 0.01);
+  dentro(new THREE.PlaneGeometry(LX, LZ), 0, ALT, 0, Math.PI / 2, 0, new THREE.MeshStandardMaterial({ color: '#f4f2ee', roughness: 0.95 }));
+  dentro(new THREE.PlaneGeometry(LX, ALT), 0, ALT / 2, LZ / 2, 0, Math.PI); dentro(new THREE.PlaneGeometry(LZ, ALT), LX / 2, ALT / 2, 0, 0, -Math.PI / 2);
+  const matPainel = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff4e0', emissiveIntensity: 1.6 }), paineis = [];
+  for (const px of [-5.6, -1.2, 3.2]) for (const pz of [-3.4, 1.6]) { dentro(new THREE.PlaneGeometry(1.9, 0.75), px, ALT - 0.01, pz, Math.PI / 2, 0, matPainel); dentro(new THREE.PlaneGeometry(2.0, 0.85), px, ALT - 0.005, pz, Math.PI / 2, 0, new THREE.MeshStandardMaterial({ color: '#c9c7c0', roughness: 0.5 })); }
+  for (const [pz, c1] of [[-2.2, '#6f8f5a'], [0.6, '#c9833a']]) { const q = new THREE.Group(); q.position.set(LX / 2 - 0.03, 2.6, pz); q.rotation.y = -Math.PI / 2; g.add(q); const f = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.7), grafite); const i = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.54), new THREE.MeshStandardMaterial({ color: c1, roughness: 0.8 })); i.position.z = 0.005; q.add(f, i); }
+
   // ----- tapete de tricô na área de convivência -----
   const tapete = peca(new THREE.CylinderGeometry(2.5, 2.5, 0.035, 60), mat.trico('#F5EBDD', 'losangos', '#d8a26a', '#A33D3D', 6, 6), g, 0.6, 0.05, 4.1); tapete.castShadow = false; tapete.scale.z = 0.72;
   peca(new THREE.TorusGeometry(2.5, 0.03, 8, 80).rotateX(Math.PI / 2), mat.tecido('la', '#643719', 8, 1), g, 0.6, 0.06, 4.1).scale.z = 0.72;
@@ -114,7 +123,7 @@ export function criarEscritorio(palco) {
   })();
   const matCeu = new THREE.MeshBasicMaterial({ map: janelaNeve.tex, toneMapped: false });
   const linho = mat.tecido('linho', '#eadfca', 3, 4), neve = (() => {
-    const tl = new THREE.TextureLoader(), cor = tl.load('/texturas/neve_cor.jpg'), rug = tl.load('/texturas/neve_rug.jpg'); cor.colorSpace = THREE.SRGBColorSpace;
+    const tl = new THREE.TextureLoader(), cor = tl.load('/assets/textures/neve_cor.jpg'), rug = tl.load('/assets/textures/neve_rug.jpg'); cor.colorSpace = THREE.SRGBColorSpace;
     return new THREE.MeshStandardMaterial({ map: cor, roughnessMap: rug, bumpMap: rug, bumpScale: 0.6, roughness: 1 });
   })();
   function janela(zj) {
@@ -191,6 +200,7 @@ export function criarEscritorio(palco) {
     for (const sx of [-1, 1]) { caixa(0.05, 0.2, 0.05, grafite, c, sx * 0.31, 0.68, -0.05, 0.02); caixa(0.07, 0.035, 0.3, grafite, c, sx * 0.31, 0.79, 0.0, 0.015); }
     cil(0.03, 0.03, 0.36, cromo, c, 0, 0.3, 0); cil(0.055, 0.055, 0.12, grafite, c, 0, 0.16, 0);
     for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5, perna = cil(0.022, 0.028, 0.4, grafite, c, Math.sin(a) * 0.2, 0.1, Math.cos(a) * 0.2, 8); perna.rotation.set(Math.PI / 2 - 0.15, a, 0, 'YXZ'); peca(new THREE.SphereGeometry(0.042, 10, 8), mat.plastico('#151515', 0.4), c, Math.sin(a) * 0.38, 0.05, Math.cos(a) * 0.38); }
+    modeloCarregado('cadeira').then(() => { const m = modelo('cadeira', 1.22); if (m) { c.clear(); c.add(m); } }).catch(() => {});
     return c;
   }
   // monitor preto de escritório, ao lado de quem senta (não cobre o rosto na vista principal)
@@ -199,6 +209,7 @@ export function criarEscritorio(palco) {
     caixa(0.24, 0.015, 0.17, grafite, m, 0, 0.008, 0, 0.006); caixa(0.035, 0.2, 0.03, grafite, m, 0, 0.11, -0.03, 0.01);
     caixa(0.62, 0.38, 0.03, grafite, m, 0, 0.36, 0, 0.012);
     const t = telaTex || telaPadrao; peca(new THREE.PlaneGeometry(0.58, 0.33), new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.75, roughness: 0.25 }), m, 0, 0.365, 0.017).castShadow = false;
+    modeloCarregado('computador').then(() => { const o = modelo('computador', 0.5); if (o) { m.clear(); m.add(o); } }).catch(() => {});
     return m;
   }
   const telaPadrao = textura(320, 184, (x, w, h) => { x.fillStyle = '#f4f1ea'; x.fillRect(0, 0, w, h); x.fillStyle = '#643719'; x.fillRect(0, 0, w, 22); x.fillStyle = '#eadbc8'; x.fillRect(0, 22, 70, h); x.fillStyle = '#f07d32'; x.fillRect(84, 36, 90, 12); x.fillStyle = '#d9cfbf'; for (let i = 0; i < 6; i++) x.fillRect(84, 60 + i * 18, 150 + (i * 37) % 70, 8); x.fillStyle = '#f07d32'; x.fillRect(250, 150, 54, 16); });
@@ -221,12 +232,12 @@ export function criarEscritorio(palco) {
     m.assento = V(m.x, 0, m.z - 0.78); m.emPe = V(m.x - 0.1, 0, m.z - 0.68);
     // objetos de cada pessoa
     const y = 0.955;
-    if (['marcia', 'diego', 'samyra', 'werica'].includes(m.dono)) { monitor(mesa, 0.6, y, 0.08, Math.PI + 0.45); teclado(mesa, 0.05, y, -0.2); }
+    if (['marcia', 'diego', 'samyra', 'werica'].includes(m.dono)) { monitor(mesa, 0.5, y, 0.1, Math.PI + 0.4); teclado(mesa, 0.05, y, -0.2); }
     if (m.dono === 'marcia') { const p = criarObjeto('prancheta'); p.position.set(0.2, y + 0.01, -0.05); p.rotation.x = -Math.PI / 2; p.rotation.z = 0.3; mesa.add(p); planta(mesa, 0.72, y, -0.2, 0.7); canecaMesa(mesa, -0.75, y, -0.1, '#f07d32'); }
     if (m.dono === 'diego') { papeis(mesa, 0.15, y, -0.05); const cn = canecaMesa(mesa, 0.6, y, 0.05, '#f07d32'); pontos.push(marcar(cn, 'caneca', 'Caneca do Diego', 'Movido a café e planilhas')); }
     if (m.dono === 'samyra') { papeis(mesa, -0.05, y, -0.05, 6); papeis(mesa, 0.45, y, 0.05, 3); planta(mesa, -0.78, y, -0.2, 0.65); }
     if (m.dono === 'camila') {
-      const nb = criarObjeto('notebook'); nb.position.set(0.1, y + 0.01, -0.05); nb.rotation.y = Math.PI; mesa.add(nb);
+      const nb = new THREE.Group(); nb.position.set(0.1, y, -0.02); nb.rotation.y = Math.PI; mesa.add(nb); { const prov = criarObjeto('notebook'); prov.position.y = 0.01; nb.add(prov); modeloCarregado('notebook').then(() => { const o = modelo('notebook', 0.26); if (o) { nb.clear(); nb.add(o); } }).catch(() => {}); }
       luminaria = new THREE.Group(); luminaria.position.set(0.72, y, -0.2); mesa.add(luminaria);
       const verm = mat.ceramica('#b8322f'); cil(0.14, 0.16, 0.04, verm, luminaria, 0, 0.02, 0); cil(0.012, 0.012, 0.55, mat.metal('#3a3a3a', 0.4), luminaria, -0.05, 0.3, 0).rotation.z = 0.2;
       const cup = new THREE.Group(); cup.position.set(-0.14, 0.58, 0.02); cup.rotation.set(0.4, 0, 0.9); luminaria.add(cup);
@@ -238,7 +249,7 @@ export function criarEscritorio(palco) {
     if (m.dono === 'joao') { // estação com dois monitores (abre o perfil)
       const pc = new THREE.Group(); pc.position.set(0, y, 0); mesa.add(pc);
       const telaPc = textura(320, 184, (x) => { x.fillStyle = '#3a1e0b'; x.fillRect(0, 0, 320, 184); x.fillStyle = '#f07d32'; x.font = `700 30px ${FONTE_TITULO}`; x.textAlign = 'center'; x.fillText('THE SECRET', 160, 78); x.fillText('OFFICE', 160, 114); x.fillStyle = '#dcb996'; x.font = `500 16px ${FONTE_TEXTO}`; x.fillText('RH · Natal 2026', 160, 146); });
-      monitor(pc, 0.58, 0, 0.1, Math.PI + 0.5); monitor(pc, -0.62, 0, 0.12, Math.PI - 0.55, telaPc); teclado(mesa, 0.0, y, -0.2);
+      monitor(pc, 0.5, 0, 0.1, Math.PI + 0.4); teclado(mesa, 0.0, y, -0.2);
       for (const [x, c] of [[-0.3, '#f1d77a'], [-0.18, '#f9b487']]) { const pp = caixa(0.09, 0.004, 0.09, mat.plastico(c, 0.9), mesa, x, y + 0.004, 0.2, 0.001); pp.rotation.y = x * 2; }
       pontos.push(marcar(pc, 'computador', 'Computador do João', 'Meu perfil'));
     }
@@ -343,7 +354,7 @@ export function criarEscritorio(palco) {
   const piscas = []; let estrela = null;
   function arvoreSimples() { const f = mat.plastico('#2f5a3a', 0.8); for (let i = 0; i < 5; i++) peca(new THREE.ConeGeometry(1.25 - i * 0.22, 0.95, 20), f, arvore, 0, 0.9 + i * 0.55, 0); cil(0.14, 0.16, 0.5, madeiraEscura, arvore, 0, 0.25, 0); }
   const carregador = new GLTFLoader(); carregador.setMeshoptDecoder(MeshoptDecoder);
-  const pronta = new Promise((ok) => carregador.load('/modelos/arvore.glb', (gltf) => {
+  const pronta = new Promise((ok) => carregador.load(MODELOS.arvore, (gltf) => {
     const m = gltf.scene, caixaB = new THREE.Box3(); let folhas = null;
     m.updateMatrixWorld(true);
     m.traverse((o) => { if (o.isMesh && /folhagem/i.test(o.material.name)) folhas = o; });
@@ -371,7 +382,7 @@ export function criarEscritorio(palco) {
 
   // ----- maquete sobre a neve: base de exposição, trenzinho em volta e a vila de inverno (kit Kenney + texturas de neve) -----
   const tlN = new THREE.TextureLoader(), texN = (u, cor) => { const t = tlN.load(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(7, 5.5); t.anisotropy = 8; if (cor) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const neveChao = new THREE.MeshStandardMaterial({ map: texN('/texturas/neve02_cor.jpg', true), roughnessMap: texN('/texturas/neve02_rug.jpg'), normalMap: texN('/texturas/neve02_normal.jpg'), normalScale: new THREE.Vector2(0.9, 0.9), color: '#fbf6f1', roughness: 1 });
+  const neveChao = new THREE.MeshStandardMaterial({ map: texN('/assets/textures/neve02_cor.jpg', true), roughnessMap: texN('/assets/textures/neve02_rug.jpg'), normalMap: texN('/assets/textures/neve02_normal.jpg'), normalScale: new THREE.Vector2(0.9, 0.9), color: '#fbf6f1', roughness: 1 });
   const BX = 31, BZ = 23.5;
   const plinto = caixa(BX + 0.9, 0.9, BZ + 0.9, mat.madeira('#5a3a22', 4, 0.4), g, 0, -1.02, 0, 0.3); plinto.castShadow = false;
   caixa(BX + 1.15, 0.08, BZ + 1.15, mat.ouro(), g, 0, -1.47, 0, 0.04).castShadow = false; // filete dourado da base, como peça de coleção
@@ -729,7 +740,7 @@ export function criarEscritorio(palco) {
 
   const api = {
     grupo: g, pontos, pronta, pessoas, mesas: MESAS, emitir,
-    vistas: { geral: [V(24.5, 19.5, 27.5), V(-0.3, 1.2, -0.3)], intro: [V(36, 28, 40), V(-0.3, 1.2, -0.3)] },
+    vistas: { entrada: [V(8.5, 2.25, -1.0), V(-9, 1.75, -1.0)], geral: [V(24.5, 19.5, 27.5), V(-0.3, 1.2, -0.3)], intro: [V(36, 28, 40), V(-0.3, 1.2, -0.3)] },
     get modo() { return modoAtual; },
     alternarNoite() { noite = !noite; aplicarLuz(); return noite; },
     alternarLuminaria() { const on = luzMesa.intensity > 0; luzMesa.intensity = on ? 0 : 5; lampada.material.emissiveIntensity = on ? 0 : 3; return !on; },
