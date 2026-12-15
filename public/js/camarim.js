@@ -1,7 +1,7 @@
 // Camarim: catálogo à esquerda, personagem em destaque no cenário, troca de peças em tempo real.
 // Cada pessoa do RH começa com o próprio personagem oficial e pode mudar roupas, acessórios, objetos e expressões
 // sem perder a identidade (rosto, cabelo, óculos) — e pode sempre restaurar o visual original.
-import { criarBoneco, PADRAO, OPCOES, FRASES, COLECOES, IDENTIDADE, estampasPara, NOME_ESTAMPA, aleatorio, avatarDe, oficialPorNome } from './boneco.js';
+import { criarBoneco, PADRAO, OPCOES, FRASES, COLECOES, IDENTIDADE, estampasPara, NOME_ESTAMPA, aleatorio, avatarDe, oficialPorNome } from './v7/boneco.js';
 import { som } from './audio.js';
 import { $, $$, esc, api, avisar, limparTelas, confirmar, icone } from './nucleo.js';
 

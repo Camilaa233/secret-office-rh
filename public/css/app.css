@@ -256,3 +256,11 @@ body.calmo .som-global .som-barras i{animation:none!important}
 .aviso-icone.i-presente::before{content:"";position:absolute;left:-2px;right:-2px;top:-6px;height:7px;border-radius:3px;background:linear-gradient(90deg,transparent 42%,#c6a05e 42% 58%,transparent 58%),#c05a1e}
 @keyframes pularPresente{0%{transform:translateY(14px) scale(.6);opacity:0}100%{transform:none;opacity:1}}
 @media (prefers-reduced-motion: reduce){.aviso-icone{animation:none!important}}
+
+/* carregamento do escritório 3D */
+#carga{position:fixed;inset:0;z-index:50;display:grid;place-content:center;justify-items:center;gap:.7em;background:#3a1e0b;color:var(--leite);transition:opacity .6s;font-family:var(--texto)}
+#carga.pronta{opacity:0;pointer-events:none}
+#carga b{font-family:var(--titulo);text-transform:uppercase;font-size:clamp(1.5rem,5vw,2.3rem)}
+#carga span{color:var(--bege)}
+#carga i{width:min(260px,60vw);height:6px;border-radius:6px;background:rgba(255,252,248,.16);overflow:hidden}
+#carga u{display:block;height:100%;background:var(--laranja);transform:scaleX(0);transform-origin:left;transition:transform .3s}

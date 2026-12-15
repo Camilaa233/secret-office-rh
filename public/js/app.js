@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { criarPalco, prefs } from './palco.js';
-import { criarEscritorio } from './escritorio.js';
-import { criarCamarim, criarSalaSorteio } from './cenarios.js';
-import { criarBoneco, PADRAO, OPCOES, OFICIAIS, FRASES, avatarDe, oficialPorNome } from './boneco.js';
+import { carregarTudo, recursos } from './v7/sala.js';
+import { criarEscritorio } from './v7/escritorio.js';
+import { criarCamarim, criarSalaSorteio } from './v7/cenarios.js';
+import { criarBoneco, PADRAO, OPCOES, OFICIAIS, FRASES, avatarDe, oficialPorNome } from './v7/boneco.js';
 import { som, montarControleSom } from './audio.js';
 import { criarNeve } from './neve.js';
 import { $, $$, esc, reais, api, avisar, painel, limparTelas, aoEnviar, confirmar, icone } from './nucleo.js';
@@ -21,19 +22,21 @@ const ctx = { estado: null, palco: null, esc3d: null, camarim: null, sala: null,
 let destaque = null, bloqueado = true;
 
 // ---------- 3D ----------
-function iniciar3d() {
+async function iniciar3d(aoAndar) {
   const palco = criarPalco($('#palco'));
   if (!palco) { document.body.classList.add('sem3d'); return; }
-  ctx.palco = palco; palco.scene.background = new THREE.Color('#7d6a5e');
+  palco.scene.background = new THREE.Color('#2a1a10');
+  await carregarTudo(palco, aoAndar); ctx.palco = palco;
   ctx.esc3d = criarEscritorio(palco); ctx.camarim = criarCamarim(palco); ctx.sala = criarSalaSorteio(palco);
   palco.scene.add(ctx.esc3d.grupo, ctx.camarim.grupo, ctx.sala.grupo);
-  palco.posicionar(...vistaGeral('intro'));
-  if (new URLSearchParams(location.search).has('depurar')) Object.assign(window, { __palco: palco, __THREE: THREE, __vista: () => vistaGeral() }); // só para testes visuais
+  mostrarCena('escritorio'); palco.posicionar(...vistaGeral('intro'));
+  addEventListener('resize', () => { if (ctx.cena === 'escritorio' && !$('#telas').children.length) palco.posicionar(...vistaGeral(ctx.naEntrada ? 'entrada' : 'geral')); });
+  if (new URLSearchParams(location.search).has('depurar')) Object.assign(window, { __palco: palco, __THREE: THREE, __vista: () => vistaGeral(), __ctx: ctx }); // só para testes visuais
   palco.aoQuadro((t, dt) => {
     const red = prefs.reduzido;
     if (ctx.cena === 'escritorio') {
       ctx.esc3d.atualizar(t, dt, red);
-      for (const p of ctx.esc3d.pontos) { const alvo = p === destaque ? 1.045 : 1, b = p.userData.base || (p.userData.base = p.scale.x); p.scale.setScalar(b * (p.scale.x / b + (alvo - p.scale.x / b) * Math.min(1, dt * 10))); }
+      ctx.esc3d.destacar(destaque, dt);
     } else if (ctx.cena === 'camarim') ctx.boneco?.atualizar(t, dt, { reduzido: red });
     else { ctx.sala.atualizar(t, dt); ctx.boneco?.atualizar(t, dt, { reduzido: red }); }
     for (const f of tweens) f(dt);
@@ -59,8 +62,7 @@ function tween(dur, fn) {
   return new Promise((ok) => { if (prefs.reduzido) { fn(1); return ok(); } let t = 0; const f = (dt) => { t += dt / dur; fn(Math.min(1, t)); if (t >= 1) { tweens.delete(f); ok(); } }; tweens.add(f); });
 }
 function vistaGeral(qual = 'geral') {
-  const [p, a] = ctx.esc3d.vistas[qual], asp = innerWidth / innerHeight, k = asp < 1.25 ? Math.min(2.3, 1.25 / asp) : 1;
-  return [a.clone().add(p.clone().sub(a).multiplyScalar(k)), a.clone()];
+  return ctx.esc3d.vista(qual);
 }
 // Neve de cada ambiente: densidade, cor da luz e quanto ela some sobre o interior (máscara).
 const AMBIENTE_NEVE = {
@@ -81,21 +83,23 @@ function mostrarCena(nome) {
   if (nome !== 'sorteio') som.abaixarMusica(false);
   if (!ctx.palco) return;
   ctx.cena = nome; ctx.esc3d.grupo.visible = nome === 'escritorio'; ctx.camarim.grupo.visible = nome === 'camarim'; ctx.sala.grupo.visible = nome === 'sorteio';
-  ctx.palco.scene.background.set(nome === 'sorteio' ? '#0f1512' : nome === 'camarim' ? '#6f5d52' : '#7d6a5e');
+  const { scene, renderer, sala } = ctx.palco, escritorio = nome === 'escritorio';
+  scene.background.set(nome === 'sorteio' ? '#0f1512' : '#2a1a10'); scene.environment = escritorio ? recursos.ambiente : sala; scene.environmentIntensity = escritorio ? 0.75 : nome === 'camarim' ? 0.3 : 0.16;
+  renderer.toneMapping = nome === 'sorteio' ? THREE.NeutralToneMapping : THREE.LinearToneMapping;
   document.body.classList.toggle('escuro', nome === 'sorteio');
 }
 
 // Retratos 3D pequenos (miniaturas do catálogo, carta do perfil, cofre): um segundo renderizador fora da tela.
 let mini = null; const retratos = new Map();
-const QUADROS = { corpo: [0.86, 7.4, 20], rosto: [1.36, 3.3, 20], cima: [0.78, 4.0, 20], baixo: [0.3, 4.2, 20], pes: [0.08, 2.6, 20], cabeca: [1.42, 3.9, 20] };
+const QUADROS = { corpo: [0.9, 6.0, 20], rosto: [1.36, 2.3, 20], cima: [0.92, 3.1, 20], baixo: [0.42, 3.3, 20], pes: [0.09, 1.7, 20], cabeca: [1.47, 2.6, 20] };
 function retrato(avatar, tipo = 'corpo', w = 320, h = 400) {
   const chave = tipo + w + JSON.stringify(avatar || {}); if (retratos.has(chave)) return retratos.get(chave);
   try {
     if (!mini) {
       const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NeutralToneMapping;
-      const s = new THREE.Scene(); s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.5;
-      s.add(new THREE.HemisphereLight('#fff1dd', '#7a5a48', 0.8)); const d = new THREE.DirectionalLight('#ffe2c0', 2.3); d.position.set(2.5, 4, 5); s.add(d);
-      mini = { r, s, c: new THREE.PerspectiveCamera(20, 1, 0.1, 50) };
+      const s = new THREE.Scene(); s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture; s.environmentIntensity = 0.55;
+      const d = new THREE.DirectionalLight('#fff1dc', 2.4); d.position.set(1.6, 3, 2.6); s.add(d);
+      mini = { r, s, c: new THREE.PerspectiveCamera(20, 1, 0.1, 20) };
     }
     const [y, dist, fov] = QUADROS[tipo] || QUADROS.corpo, b = criarBoneco(avatar || {}, { sombra: false });
     b.atualizar(0, 0, { reduzido: true }); b.grupo.rotation.y = tipo === 'corpo' ? 0.25 : 0.3; mini.s.add(b.grupo);
@@ -237,7 +241,7 @@ async function acionar(ponto, obj) {
   if (id === 'sino') { som.efeito('sino'); e3.todosOlham(); return; }
   if (id === 'trem') { som.efeito('apito'); e3.apitar(); return avisar('Piuí! O trenzinho do RH passou entregando os presentes.'); }
   if (id === 'pessoa') return ponto.pessoa.eu ? painelEu() : painelColega(ponto.pessoa);
-  if (id === 'vista') { ctx.naEntrada = !ctx.naEntrada; ctx.palco.voar(...(ctx.naEntrada ? e3.vistas.entrada : vistaGeral()), 2.2); const b = $('[data-id=vista]', ui); if (b) b.textContent = ctx.naEntrada ? 'Visão geral' : 'Vista da entrada'; return; }
+  if (id === 'vista') { ctx.naEntrada = !ctx.naEntrada; ctx.palco.voar(...vistaGeral(ctx.naEntrada ? 'entrada' : 'geral'), 2.2); const b = $('[data-id=vista]', ui); if (b) b.textContent = ctx.naEntrada ? 'Visão geral' : 'Vista da entrada'; return; }
   if (id === 'modos') return painelModos();
   if (id === 'ajustes') return painelAjustes();
   if (id === 'admin') { ui.replaceChildren(); bloqueado = true; return abrirAdmin(ctx, voltar); }
@@ -382,14 +386,14 @@ async function revelacao() {
     t.innerHTML = '<button class="pilula" id="pular" style="display:inline-flex">Pular animação</button>'; let pulou = false; $('#pular', t).onclick = () => { pulou = true; };
     const u = sala.caixa.userData; som.efeito('tambor');
     palco.voar(...sala.vistas.perto, 2.6); await tween(2.4, (k) => { sala.amb.intensity = 0.32 - 0.22 * k; sala.foco.intensity = 60 - 30 * k; });
-    if (!pulou) await tween(1.5, (k) => { sala.caixa.rotation.z = Math.sin(k * 26) * 0.05 * Math.sin(k * Math.PI); sala.caixa.position.y = 1.06 + Math.abs(Math.sin(k * 13)) * 0.03 * Math.sin(k * Math.PI); });
+    if (!pulou) await tween(1.5, (k) => { sala.caixa.rotation.z = Math.sin(k * 26) * 0.05 * Math.sin(k * Math.PI); sala.caixa.position.y = sala.alturaCaixa + Math.abs(Math.sin(k * 13)) * 0.03 * Math.sin(k * Math.PI); });
     som.efeito('papel'); if (!pulou) await tween(0.9, (k) => sala.soltarLaco(k)); sala.soltarLaco(0);
     som.efeito('magia'); const subir = tween(2.2, (k) => sala.abrirTampa(k));
     await espera(600); sala.soltarParticulas(); await subir;
     ctx.boneco?.descartar(); if (ctx.boneco) sala.grupo.remove(ctx.boneco.grupo);
     const b = ctx.boneco = criarBoneco(avatarDe(d.pessoa)); sala.grupo.add(b.grupo); b.grupo.position.set(0, 1.2, 0); b.grupo.scale.setScalar(0.01);
     palco.voar(...sala.vistas.revela, 2.0);
-    await tween(1.6, (k) => { const s = 0.01 + 0.68 * (1 - Math.pow(1 - k, 3)); b.grupo.scale.setScalar(s); b.grupo.position.y = 1.2 + 0.62 * k; sala.feixe.material.opacity = 0.42 * (1 - k * 0.88); b.grupo.rotation.y = (1 - k) * Math.PI * 2; });
+    await tween(1.6, (k) => { const s = 0.01 + 0.68 * (1 - Math.pow(1 - k, 3)); b.grupo.scale.setScalar(s); b.grupo.position.y = 1.2 + 0.62 * k; sala.feixe.material.opacity = 0.9 * (1 - k * 0.6); sala.dentro.intensity = 7 - 5.4 * k; sala.foco.intensity = 30 + 30 * k; sala.amb.intensity = 0.1 + 0.9 * k; b.grupo.rotation.y = (1 - k) * Math.PI * 2; });
     b.tocar('comemorar'); som.efeito('sino');
     t.className = 'cena-texto alto'; t.innerHTML = `<p class="sub" style="color:#f5ebdd;margin:0">Você tirou…</p><h1 class="nome-revelado">${[...d.pessoa.nome].map((l, i) => `<span class="letra" style="animation-delay:${0.3 + i * 0.07}s">${l === ' ' ? '&nbsp;' : esc(l)}</span>`).join('')}</h1>`;
     await espera(2600); b.tocar('acenar');
@@ -508,12 +512,12 @@ function painelModos() {
     const e3 = ctx.esc3d; if (!e3) return;
     if (id === 'visita') return avisar('Clique em um colega no escritório para visitar e interagir.');
     som.efeito(id === 'festa' ? 'magia' : 'clique');
-    if (id === 'festa') { ctx.palco.voar(new THREE.Vector3(1.5, 9, 9.5), new THREE.Vector3(-5.6, 1.0, -1.6), 2.4); }
-    if (id === 'cafe') ctx.palco.voar(new THREE.Vector3(13, 9, 7), new THREE.Vector3(5.2, 1.0, -3.4), 2.4);
-    if (id === 'fofoca') ctx.palco.voar(new THREE.Vector3(12.5, 7, 8), new THREE.Vector3(5.8, 1.1, -1.2), 2.4);
+    if (id === 'festa') { ctx.palco.voar(...vistaGeral('festa'), 2.4); }
+    if (id === 'cafe') ctx.palco.voar(...vistaGeral('cafe'), 2.4);
+    if (id === 'fofoca') ctx.palco.voar(...vistaGeral('fofoca'), 2.4);
     if (id === 'selfie') {
       avisar('Todo mundo para a foto! Sorriam!');
-      ctx.palco.voar(new THREE.Vector3(0.6, 3.3, 12.4), new THREE.Vector3(0.6, 0.95, 4.4), 2.2);
+      ctx.palco.voar(...vistaGeral('selfie'), 2.2);
       await e3.modo('selfie'); const url = await fotografar('EQUIPE RH · NATAL 2026'); mostrarFoto(url, 'Selfie da equipe', 'selfie-equipe-rh-2026'); return;
     }
     if (id === 'surpresa') { const alvo = e3.pessoas.filter((p) => !p.eu)[Math.floor(Math.random() * (e3.pessoas.length - 1))]; e3.modo('surpresa', { para: alvo?.id }); if (alvo?.real) api('POST', '/api/interacoes', { para: alvo.id, tipo: 'presente', item: 'presente' }).catch(() => {}); avisar(`Você vai surpreender ${alvo?.nome.split(' ')[0]}!`); return; }
@@ -553,7 +557,7 @@ function painelColega(p) {
       if (a === 'visitar') { fechar(); if (ctx.palco && e3) { const c = e3.pessoa(p.id); setTimeout(() => ctx.palco.voar(...e3.focoMesa(c), 1.4), 60); avisar(`Você está visitando a mesa de ${primeiro}. Clique nos objetos ou em ${primeiro} de novo.`); } return; }
       if (a === 'foto') {
         fechar(); avisar(`Foto com ${primeiro}! Posicionando...`); await enviar('foto');
-        ctx.palco.voar(new THREE.Vector3(0.6, 2.8, 9.6), new THREE.Vector3(0.6, 1.15, 4.3), 2);
+        ctx.palco.voar(...vistaGeral('dupla'), 2);
         await e3.posar([eu.id, p.id]); const url = await fotografar(`EU E ${primeiro.toUpperCase()}`); mostrarFoto(url, `Foto com ${primeiro}`, `foto-com-${primeiro.toLowerCase()}`); return;
       }
       if (a === 'brincadeira') {
@@ -597,11 +601,11 @@ async function verNovidades() {
   }
 }
 let ultimoMovimento = performance.now();
-function acordou() { ultimoMovimento = performance.now(); if (ctx.esc3d?.modo === 'descanso') ctx.esc3d.acordar(); }
+function acordou() { ultimoMovimento = performance.now(); if (ctx.esc3d?.modoAtual === 'descanso') ctx.esc3d.acordar(); }
 for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(ev, acordou, { passive: true });
 setInterval(() => {
   const e3 = ctx.esc3d;
-  if (e3 && ctx.cena === 'escritorio' && !$('#telas').children.length && e3.modo === 'livre' && performance.now() - ultimoMovimento > 90_000) e3.modo('descanso');
+  if (e3 && ctx.cena === 'escritorio' && !$('#telas').children.length && e3.modoAtual === 'livre' && performance.now() - ultimoMovimento > 90_000) e3.modo('descanso');
 }, 5000);
 setInterval(async () => { if (!ctx.estado?.eu || document.hidden) return; try { if (ctx.cena === 'escritorio') await recarregar(); } catch { /* sem conexão */ } verNovidades(); }, 25_000);
 
@@ -610,7 +614,9 @@ setInterval(async () => { if (!ctx.estado?.eu || document.hidden) return; try { 
   document.body.classList.toggle('calmo', prefs.reduzido); document.body.dataset.cena = 'escritorio';
   try { ctx.neve = criarNeve($('#neve')); } catch (e) { console.error(e); }
   som.preparar(); montarControleSom();
-  try { iniciar3d(); } catch (e) { console.error(e); document.body.classList.add('sem3d'); ctx.palco = null; }
+  const carga = document.createElement('div'); carga.id = 'carga'; carga.setAttribute('role', 'status'); carga.innerHTML = '<b>The Secret Office</b><span>Arrumando o escritório…</span><i><u></u></i>'; document.body.append(carga);
+  try { await iniciar3d((k) => { carga.querySelector('u').style.transform = `scaleX(${k})`; }); } catch (e) { console.error(e); document.body.classList.add('sem3d'); ctx.palco = ctx.esc3d = null; }
+  carga.classList.add('pronta'); setTimeout(() => carga.remove(), 700);
   ctx.neve?.ambiente(ctx.palco ? AMBIENTE_NEVE.abertura : AMBIENTE_NEVE.sem3d, true);
   try { await recarregar(); } catch (e) { painel(`<h1>Não foi possível abrir o escritório</h1><p>${esc(e.message)}</p><div class="linha fim"><button class="btn" id="denovo">Tentar de novo</button></div>`, { semFechar: true, veu: false }); $('#denovo').onclick = () => location.reload(); return; }
   const convite = new URLSearchParams(location.hash.slice(1)).get('convite');
