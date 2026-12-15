@@ -28,6 +28,7 @@ function iniciar3d() {
   ctx.esc3d = criarEscritorio(palco); ctx.camarim = criarCamarim(palco); ctx.sala = criarSalaSorteio(palco);
   palco.scene.add(ctx.esc3d.grupo, ctx.camarim.grupo, ctx.sala.grupo);
   palco.posicionar(...vistaGeral('intro'));
+  if (new URLSearchParams(location.search).has('depurar')) Object.assign(window, { __palco: palco, __THREE: THREE, __vista: () => vistaGeral() }); // só para testes visuais
   palco.aoQuadro((t, dt) => {
     const red = prefs.reduzido;
     if (ctx.cena === 'escritorio') {
@@ -143,7 +144,7 @@ async function abertura() {
     meio.innerHTML = `<div class="convite-texto"><p class="pequeno" style="letter-spacing:.3em;text-transform:uppercase;color:#d8bd8b">RH Christmas Experience 2026</p>
       <h1>${[...titulo].map((l, i) => `<span class="letra" style="animation-delay:${i * 0.06}s">${l === ' ' ? '&nbsp;' : l}</span>`).join('')}</h1>
       <p class="lema">“Todo presente guarda um segredo.”</p><p>Um Natal diferente. Pessoas especiais. Segredos que só o nosso RH conhece.</p>
-      <button class="btn" style="margin-top:10px">Entrar no escritório</button></div>`;
+      <button class="btn" style="margin-top:10px">Abre a porta, RH!</button></div>`;
     $('.btn', meio).onclick = fim;
   };
   $('.envelope', meio).onclick = abrir;
@@ -155,7 +156,7 @@ function telaEntrada() {
   const { el } = painel(`<p class="sub">The Secret Office · RH 2026</p><h1>Bem-vindo de volta</h1><p>Entre com o usuário que veio no seu convite e a senha que você criou.</p>
     <form><label for="u">Usuário</label><input id="u" name="usuario" type="text" autocomplete="username" autocapitalize="none" required>
     <label for="s">Senha</label><input id="s" name="senha" type="password" autocomplete="current-password" required>
-    <p class="erro" role="alert"></p><div class="linha fim"><button class="btn" type="submit">Entrar no escritório</button></div></form>
+    <p class="erro" role="alert"></p><div class="linha fim"><button class="btn" type="submit">Abre a porta, RH!</button></div></form>
     <p class="pequeno" style="margin-top:1em">Primeiro acesso? Use o link de convite enviado pela organização. Esqueceu a senha? Peça um novo convite.</p>
     ${ctx.estado.precisaConfigurar ? '<p><button class="link" id="cfg">Sou da organização: fazer a primeira configuração</button></p>' : ''}
     <div class="teste-entrada"><b>Só quer conhecer?</b><span>Entre no modo teste, sem login. Os dados são de exemplo e nada fica salvo.</span><button class="btn claro" type="button" id="teste">Entrar sem login (teste)</button></div>
@@ -180,7 +181,7 @@ async function telaConvite(token) {
     <p>Seu usuário é <b>${esc(info.usuario)}</b>. Guarde-o: você vai precisar dele para voltar.</p>
     <form><input type="text" name="usuario" value="${esc(info.usuario)}" autocomplete="username" hidden><label>Crie uma senha (mínimo 8 caracteres)</label><input name="senha" type="password" minlength="8" autocomplete="new-password" required>
     <label>Repita a senha</label><input name="senha2" type="password" minlength="8" autocomplete="new-password" required>
-    <p class="erro" role="alert"></p><div class="linha fim"><button class="btn" type="submit">Aceitar o convite</button></div></form>`, { classe: 'estreita', semFechar: true, veu: false });
+    <p class="erro" role="alert"></p><div class="linha fim"><button class="btn" type="submit">Topo! Aceitar o convite</button></div></form>`, { classe: 'estreita', semFechar: true, veu: false });
   aoEnviar($('form', el), async (d) => { if (d.senha !== d.senha2) throw new Error('As senhas não são iguais.'); await api('POST', '/api/convite', { convite: token, senha: d.senha }); await entrar(); });
 }
 async function seguir() { if (ctx.estado.eu) return entrar(); telaEntrada(); }
@@ -194,7 +195,7 @@ async function integracao(passo) {
   if (passo === 0) {
     const { el } = painel(`${trilha(0)}<p class="sub">Seu convite chegou</p><h1>${esc(eu.nome.split(' ')[0])}, o escritório está esperando por você</h1>
       <p>Em poucos passos você cria seu personagem, conta três curiosidades e deixa dicas de presente para quem tirar o seu nome.</p><p class="pequeno">Leva uns 5 minutos. Dá para mudar tudo depois.</p>
-      <div class="linha fim"><button class="btn" id="ir">Começar</button></div>`, { semFechar: true, veu: false });
+      <div class="linha fim"><button class="btn" id="ir">Bora virar bonequinho!</button></div>`, { semFechar: true, veu: false });
     $('#ir', el).onclick = () => integracao(1);
   } else if (passo === 1) {
     if (!ctx.palco) return integracao(2);
@@ -234,6 +235,7 @@ async function acionar(ponto, obj) {
   if (id === 'croissant') { eu3d()?.tocar('cafe'); return avisar('Croissant fresquinho da Dona Deôla. Hmm!'); }
   if (id === 'radio') { const on = som.alternarMusica(); return avisar(on ? 'Música natalina ligada.' : 'Música desligada.'); }
   if (id === 'sino') { som.efeito('sino'); e3.todosOlham(); return; }
+  if (id === 'trem') { som.efeito('apito'); e3.apitar(); return avisar('Piuí! O trenzinho do RH passou entregando os presentes.'); }
   if (id === 'pessoa') return ponto.pessoa.eu ? painelEu() : painelColega(ponto.pessoa);
   if (id === 'modos') return painelModos();
   if (id === 'ajustes') return painelAjustes();
@@ -260,10 +262,10 @@ function painelCuriosidades({ cabecalho = '', semFechar = false, aoSalvar, aoFec
     <form><div class="envelopes">${[0, 1, 2].map((i) => `<div class="env"><div class="num">${i + 1}</div><textarea name="c${i}" maxlength="160" required minlength="3" aria-label="Curiosidade ${i + 1}" placeholder="${['Tenho uma coleção de canecas.', 'Não consigo começar o dia sem café.', 'Meu filme favorito é uma comédia romântica.'][i]}" ${travado ? 'disabled' : ''}>${esc(c[i])}</textarea></div>`).join('')}</div>
     <p class="pequeno">Sem ideias? Que tal:</p><div class="ideias">${ideias.map((t) => `<button type="button">${t}</button>`).join('')}</div>
     <label class="marcar"><input type="checkbox" name="jogo" ${eu.curiosidades_jogo ? 'checked' : ''} ${travado ? 'disabled' : ''}> Minhas curiosidades podem aparecer no jogo “Quem será?” (se desmarcar, só seu amigo secreto verá)</label>
-    <p class="erro" role="alert"></p><div class="linha fim">${semFechar ? '' : '<button class="btn claro" type="button" id="jogar">Jogar “Quem será?”</button>'}${travado ? '<span class="etiqueta verm">Prazo encerrado</span>' : `<button class="btn" type="submit">${semFechar ? 'Continuar' : 'Guardar'}</button>`}</div></form>`, { classe: 'larga', semFechar, aoFechar });
+    <p class="erro" role="alert"></p><div class="linha fim">${semFechar ? '' : '<button class="btn claro" type="button" id="jogar">Quem será, hein?</button>'}${travado ? '<span class="etiqueta verm">Prazo encerrado</span>' : `<button class="btn" type="submit">${semFechar ? 'Guardar e seguir' : 'Três coisas sobre mim: guardar'}</button>`}</div></form>`, { classe: 'larga', semFechar, aoFechar });
   $$('.ideias button', el).forEach((b) => (b.onclick = () => { const t = $$('textarea', el).find((x) => !x.value.trim()) || $('textarea', el); t.placeholder = b.textContent + '…'; t.focus(); }));
   $('#jogar', el)?.addEventListener('click', () => { painelQuemSera(); });
-  aoEnviar($('form', el), async (d) => { await api('PUT', '/api/eu/curiosidades', { curiosidades: [d.c0, d.c1, d.c2], jogo: d.jogo === 'on' }); await recarregar(); som.efeito('troca'); if (aoSalvar) aoSalvar(); else { avisar('Curiosidades guardadas.'); fechar(); } });
+  aoEnviar($('form', el), async (d) => { await api('PUT', '/api/eu/curiosidades', { curiosidades: [d.c0, d.c1, d.c2], jogo: d.jogo === 'on' }); await recarregar(); som.efeito('troca'); if (aoSalvar) aoSalvar(); else { avisar('Mais uma curiosidade para o arquivo confidencial.', false, 'selo'); fechar(); } });
 }
 async function painelQuemSera() {
   let r; try { r = await api('GET', '/api/quem-sera'); } catch (e) { return avisar(e.message, true); }
@@ -294,13 +296,13 @@ function painelPresentes({ cabecalho = '', semFechar = false, aoContinuar, aoFec
     <label>Descrição</label><textarea name="descricao" maxlength="300">${esc(p.descricao || '')}</textarea>
     <label>Link do produto (opcional, começando com https://)</label><input name="link" type="url" maxlength="500" value="${esc(p.link || '')}">
     <label class="marcar"><input type="checkbox" name="adoraria" ${p.adoraria ? 'checked' : ''}> Eu adoraria ganhar isso!</label>
-    <p class="erro" role="alert"></p><div class="linha fim"><button class="btn claro mini" type="button" data-a="cancelar">Cancelar</button><button class="btn mini" type="submit">Guardar sugestão</button></div></form>`;
+    <p class="erro" role="alert"></p><div class="linha fim"><button class="btn claro mini" type="button" data-a="cancelar">Cancelar</button><button class="btn mini" type="submit">Embrulha pra mim!</button></div></form>`;
   const { el, fechar } = painel(`${cabecalho}<p class="sub">Debaixo da árvore</p><h1>Minhas sugestões de presentes</h1>
     <div class="regra"><span style="font-size:1.6rem">🎁</span><div>Cada presente deve custar <b>entre ${reais(ev.valor_min)} e ${reais(ev.valor_max)}</b></div></div>
     <div class="cartoes" id="lista"></div>
     <form id="prefs"><h2>Preferências</h2><label>O que prefiro não receber?</label><textarea name="nao_quero" maxlength="400" ${travado ? 'disabled' : ''}>${esc(e.eu.nao_quero)}</textarea>
     <div class="grade2"><div><label>Cores favoritas (opcional)</label><input name="cores" type="text" maxlength="120" value="${esc(e.eu.cores)}" ${travado ? 'disabled' : ''}></div><div><label>Tamanhos (roupa, calçado), se quiser</label><input name="tamanhos" type="text" maxlength="120" value="${esc(e.eu.tamanhos)}" ${travado ? 'disabled' : ''}></div></div>
-    <p class="erro" role="alert"></p><div class="linha fim">${travado ? '<span class="etiqueta verm">Prazo encerrado</span>' : `<button class="btn" type="submit">${aoContinuar ? 'Guardar e continuar' : 'Guardar preferências'}</button>`}</div></form>
+    <p class="erro" role="alert"></p><div class="linha fim">${travado ? '<span class="etiqueta verm">Prazo encerrado</span>' : `<button class="btn" type="submit">${aoContinuar ? 'Anota aí, Noel! E seguir' : 'Anota aí, Noel!'}</button>`}</div></form>
     <p class="pequeno">Aqui não há compra nem pagamento: são só dicas para o seu amigo secreto.</p>`, { classe: 'larga', semFechar, aoFechar });
   const lista = $('#lista', el);
   const desenhar = (editando) => {
@@ -311,7 +313,7 @@ function painelPresentes({ cabecalho = '', semFechar = false, aoContinuar, aoFec
       ${travado ? '' : `<div class="linha"><button class="link" data-a="editar" data-id="${esc(p.id)}">Editar</button><button class="link" data-a="remover" data-id="${esc(p.id)}">Remover</button></div>`}</article>`).join('')
       + (travado ? '' : editando === 'novo' ? form() : `<button class="cartao" data-a="novo" style="cursor:pointer;border-style:dashed;display:grid;place-items:center;min-height:120px;color:var(--pinheiro);font-weight:800">+ Adicionar sugestão</button>`);
     const f = $('form.cartao', lista);
-    if (f) aoEnviar(f, async (d) => { const corpo = { ...d, adoraria: d.adoraria === 'on' }; if (f.dataset.id) await api('PUT', '/api/eu/presentes/' + f.dataset.id, corpo); else await api('POST', '/api/eu/presentes', corpo); await recarregar(); som.efeito('troca'); desenhar(); });
+    if (f) aoEnviar(f, async (d) => { const corpo = { ...d, adoraria: d.adoraria === 'on' }; if (f.dataset.id) await api('PUT', '/api/eu/presentes/' + f.dataset.id, corpo); else await api('POST', '/api/eu/presentes', corpo); await recarregar(); som.efeito('troca'); desenhar(); avisar(corpo.adoraria ? 'Embrulhado! Se ganhar isso, vai acertar em cheio.' : 'Embrulhado e guardado na prateleira do Noel.', false, 'presente'); });
   };
   lista.onclick = async (ev) => {
     const b = ev.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
@@ -319,7 +321,7 @@ function painelPresentes({ cabecalho = '', semFechar = false, aoContinuar, aoFec
     if (a === 'remover' && await confirmar('Remover sugestão?', 'Ela sai da sua lista de presentes.', 'Remover')) { try { await api('DELETE', '/api/eu/presentes/' + b.dataset.id); await recarregar(); desenhar(); } catch (e) { avisar(e.message, true); } }
   };
   desenhar();
-  aoEnviar($('#prefs', el), async (d) => { await api('PUT', '/api/eu/preferencias', d); await recarregar(); if (aoContinuar) aoContinuar(); else { avisar('Preferências guardadas.'); fechar(); } });
+  aoEnviar($('#prefs', el), async (d) => { await api('PUT', '/api/eu/preferencias', d); await recarregar(); if (aoContinuar) aoContinuar(); else { avisar('Papai Noel já anotou suas preferências.', false, 'selo'); fechar(); } });
 }
 
 // ---------- perfil, relógio, ajustes ----------
@@ -333,7 +335,7 @@ function fichaPessoa(p, presentes) {
 function painelPerfil() {
   const e = ctx.estado; eu3d()?.tocar('acenar');
   const { el } = painel(`<p class="sub">Carta do participante</p>${fichaPessoa(e.eu, e.presentes)}
-    <div class="linha fim"><button class="btn claro mini" data-id="estante">Editar curiosidades</button><button class="btn claro mini" data-id="arvore">Editar presentes</button><button class="btn mini" data-id="guarda-roupa">Trocar de roupa</button></div>
+    <div class="linha fim"><button class="btn claro mini" data-id="estante">Três coisas sobre mim</button><button class="btn claro mini" data-id="arvore">Editar presentes</button><button class="btn mini" data-id="guarda-roupa">Hoje eu vim de look novo!</button></div>
     ${(ctx.recados || []).length ? `<h3>Recados e carinhos que você recebeu</h3><ul class="limpa">${ctx.recados.slice(0, 8).map((i) => `<li><b>${esc(i.de_nome.split(' ')[0])}</b> ${esc(NOME_TIPO[i.tipo] || '')}${i.tipo === 'recado' ? `: “${esc(i.texto)}”` : ''}</li>`).join('')}</ul>` : ''}
     <p class="pequeno">${e.evento.prazo_preenchimento ? `Você pode atualizar suas respostas até ${new Date(e.evento.prazo_preenchimento).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' })}.` : ''}</p>`, { classe: 'larga', aoFechar: voltar });
   el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-id]'); if (b) acionar({ id: b.dataset.id }); });
@@ -371,7 +373,7 @@ async function revelacao() {
   bloqueado = true; ui.replaceChildren(); limparTelas(); const { palco, sala } = ctx;
   sala.reiniciar(); mostrarCena('sorteio'); palco.posicionar(...sala.vistas.longe);
   const t = document.createElement('div'); t.className = 'cena-texto'; $('#telas').append(t);
-  t.innerHTML = `<p class="frase">“Entre todas as pessoas deste escritório, alguém foi escolhido especialmente para você.”</p><button class="btn">Descobrir meu amigo secreto</button> <button class="pilula" id="depois" style="display:inline-flex;margin-left:8px">Agora não</button>`;
+  t.innerHTML = `<p class="frase">“Entre todas as pessoas deste escritório, alguém foi escolhido especialmente para você.”</p><button class="btn">Pode abrir o presente?</button> <button class="pilula" id="depois" style="display:inline-flex;margin-left:8px">Agora não</button>`;
   $('#depois', t).onclick = hub;
   $('.btn', t).onclick = async () => {
     let d; $('.btn', t).disabled = true; som.abaixarMusica(true);
@@ -380,8 +382,8 @@ async function revelacao() {
     const u = sala.caixa.userData; som.efeito('tambor');
     palco.voar(...sala.vistas.perto, 2.6); await tween(2.4, (k) => { sala.amb.intensity = 0.32 - 0.22 * k; sala.foco.intensity = 60 - 30 * k; });
     if (!pulou) await tween(1.5, (k) => { sala.caixa.rotation.z = Math.sin(k * 26) * 0.05 * Math.sin(k * Math.PI); sala.caixa.position.y = 1.06 + Math.abs(Math.sin(k * 13)) * 0.03 * Math.sin(k * Math.PI); });
-    som.efeito('papel'); if (!pulou) await tween(0.9, (k) => { u.laco.scale.setScalar(1 - k); u.laco.rotation.y = k * 3; }); u.laco.visible = false;
-    som.efeito('magia'); const subir = tween(1.8, (k) => { u.tampa.position.set(-1.25 * k * k, 0.56 + 1.1 * Math.sin(k * Math.PI) - 0.5 * k * k, -0.7 * k); u.tampa.rotation.set(-0.5 * k, 0, 1.25 * k); sala.dentro.intensity = 60 * k; sala.feixe.material.opacity = 0.42 * k; });
+    som.efeito('papel'); if (!pulou) await tween(1.1, (k) => sala.soltarLaco(k)); sala.soltarLaco(1);
+    som.efeito('magia'); const subir = tween(2.0, (k) => sala.abrirTampa(k));
     await espera(600); sala.soltarParticulas(); await subir;
     ctx.boneco?.descartar(); if (ctx.boneco) sala.grupo.remove(ctx.boneco.grupo);
     const b = ctx.boneco = criarBoneco(avatarDe(d.pessoa)); sala.grupo.add(b.grupo); b.grupo.position.set(0, 1.2, 0); b.grupo.scale.setScalar(0.01);
@@ -392,7 +394,7 @@ async function revelacao() {
     await espera(2600); b.tocar('acenar');
     const r = document.createElement('div'); r.className = 'revelado';
     r.innerHTML = `${d.pessoa.curiosidades ? `<div class="envelopes">${d.pessoa.curiosidades.map((c, i) => `<div class="env virar" style="animation-delay:${i * 0.35}s"><div class="num">${i + 1}</div><p>${esc(c)}</p></div>`).join('')}</div>` : ''}
-      <p class="frase" style="color:#f5ebdd;font-family:var(--titulo);font-style:italic;font-size:1.25rem;margin:0;text-shadow:0 2px 12px #000">“Agora você tem uma missão: surpreender alguém especial.”</p><button class="btn">Conhecer meu amigo secreto</button>`;
+      <p class="frase" style="color:#f5ebdd;font-family:var(--titulo);font-style:italic;font-size:1.25rem;margin:0;text-shadow:0 2px 12px #000">“Agora você tem uma missão: surpreender alguém especial.”</p><button class="btn">Meu segredinho</button>`;
     $('#telas').append(r); som.efeito('papel'); setTimeout(() => som.abaixarMusica(false), 2200);
     $('.btn', r).onclick = async () => { await recarregar(); cofre(false, d); };
   };
@@ -407,7 +409,7 @@ async function cofre(primeira, dados) {
     <div id="conteudo">${fichaPessoa(d.pessoa, d.presentes)}</div>
     <div class="regra" style="position:static"><span style="font-size:1.6rem">🎁</span><div>Presente <b>entre ${reais(d.valor_min)} e ${reais(d.valor_max)}</b></div></div>
     <label for="notas">Minhas anotações (só você vê)</label><textarea id="notas" maxlength="2000" placeholder="Ideias, lojas, o que já comprei…">${esc(d.notas)}</textarea><p class="pequeno" id="salvo">&nbsp;</p>
-    <div class="linha fim">${ctx.palco ? '<button class="btn claro mini" id="rever">Rever a revelação</button>' : ''}<button class="btn verde" id="correio">Escrever uma carta anônima</button></div>
+    <div class="linha fim">${ctx.palco ? '<button class="btn claro mini" id="rever">Rever a revelação</button>' : ''}<button class="btn verde" id="correio">Tenho algo a dizer...</button></div>
     <p class="pequeno">Atalho: aperte a tecla H para esconder o nome rapidamente se alguém estiver olhando.</p>`, { classe: 'larga', aoFechar: () => { document.removeEventListener('keydown', tecla); voltar(); } });
   const alternar = () => { const o = el.classList.toggle('oculto'); $('#ocultar', el).textContent = o ? 'Mostrar nome' : 'Ocultar nome'; $('#ocultar', el).setAttribute('aria-pressed', o); };
   function tecla(e) { if (e.key.toLowerCase() === 'h' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'INPUT') alternar(); }
@@ -430,14 +432,14 @@ async function painelCorreio(fio = 'paraQuemTirei') {
     ${podeEscrever ? `<form><label for="tx">${souSecreto ? 'Escrever carta' : 'Responder'}</label><textarea id="tx" name="texto" maxlength="500" required placeholder="${souSecreto ? 'Você prefere algo útil ou uma surpresa?' : 'Sua resposta…'}"></textarea>
     <div class="grade2"><div><label>Papel</label><div class="chips" id="papel">${['creme', 'verde', 'vermelho', 'kraft'].map((p, i) => `<button type="button" data-v="${p}" aria-pressed="${i === 0}">${p[0].toUpperCase() + p.slice(1)}</button>`).join('')}</div></div>
     <div><label>Selo</label><div class="chips" id="selo">${Object.entries(SELOS).map(([k, v], i) => `<button type="button" data-v="${k}" aria-pressed="${i === 0}" aria-label="${k}">${v}</button>`).join('')}</div></div></div>
-    <p class="erro" role="alert"></p><div class="linha fim"><button class="btn" type="submit">Enviar carta</button></div></form>` : ''}`, { aoFechar: voltar });
+    <p class="erro" role="alert"></p><div class="linha fim"><button class="btn" type="submit">Solta a cartinha!</button></div></form>` : ''}`, { aoFechar: voltar });
   el.addEventListener('click', async (ev) => {
     const f = ev.target.closest('[data-f]'); if (f) return painelCorreio(f.dataset.f);
     const v = ev.target.closest('[data-v]'); if (v) { $$('button', v.parentElement).forEach((b) => b.setAttribute('aria-pressed', b === v)); return; }
     const d = ev.target.closest('[data-d]'); if (d && await confirmar('Denunciar esta carta?', 'A organização verá o texto (sem saber quem escreveu) e poderá ocultá-la.', 'Denunciar')) { try { await api('POST', `/api/correio/${d.dataset.d}/denunciar`); avisar('Denúncia enviada à organização.'); } catch (e) { avisar(e.message, true); } }
   });
   const form = $('form', el);
-  if (form) aoEnviar(form, async (d) => { await api('POST', '/api/correio', { fio, texto: d.texto, papel: $('#papel [aria-pressed=true]', el).dataset.v, selo: $('#selo [aria-pressed=true]', el).dataset.v }); som.efeito('papel'); avisar('Carta enviada pelo correio natalino.'); painelCorreio(fio); });
+  if (form) aoEnviar(form, async (d) => { await api('POST', '/api/correio', { fio, texto: d.texto, papel: $('#papel [aria-pressed=true]', el).dataset.v, selo: $('#selo [aria-pressed=true]', el).dataset.v }); som.efeito('papel'); avisar('Cartinha no correio! Ela já está a caminho.', false, 'carta'); painelCorreio(fio); });
 }
 
 // ---------- cabine de fotos ----------
@@ -447,7 +449,7 @@ function painelFoto() {
     <label>Cenário</label><div class="chips" id="cen"><button data-v="camarim" aria-pressed="true">Meu personagem</button><button data-v="escritorio" aria-pressed="false">Todo o escritório</button></div>
     <label>Pose</label><div class="chips" id="pose">${Object.entries(OPCOES.pose).map(([k, v], i) => `<button data-v="${k}" aria-pressed="${i === 0}">${v}</button>`).join('')}</div>
     <label>Moldura</label><div class="chips" id="mol"><button data-v="natal" aria-pressed="true">Natalina</button><button data-v="polaroid" aria-pressed="false">Instantânea</button><button data-v="nenhuma" aria-pressed="false">Sem moldura</button></div>
-    <div class="linha fim"><button class="btn" id="tirar">Fotografar</button></div><div id="saida" style="text-align:center;margin-top:1em"></div>`, { aoFechar: voltar });
+    <div class="linha fim"><button class="btn" id="tirar">Todo mundo sorrindo!</button></div><div id="saida" style="text-align:center;margin-top:1em"></div>`, { aoFechar: voltar });
   el.addEventListener('click', (ev) => { const v = ev.target.closest('.chips [data-v]'); if (v) $$('button', v.parentElement).forEach((b) => b.setAttribute('aria-pressed', b === v)); });
   const val = (id) => $(`#${id} [aria-pressed=true]`, el).dataset.v;
   $('#tirar', el).onclick = async () => {
@@ -464,7 +466,7 @@ function painelFoto() {
     if (moldura !== 'nenhuma') { x.strokeStyle = '#D5B47B'; x.lineWidth = 4; x.strokeRect(m - 12, m - 12, aw + 24, ah + 24); x.textAlign = 'center'; x.fillStyle = moldura === 'natal' ? '#F5EBDD' : '#643719';
       x.font = '700 66px "VTC Marsha", "Arial Black", sans-serif'; x.fillText('THE SECRET OFFICE', W / 2, H - base + 92); x.font = '500 28px Wigrum, Arial, sans-serif'; x.fillStyle = moldura === 'natal' ? '#f9b487' : '#a84a14'; x.fillText('AMIGO SECRETO RH · DONA DEÔLA · 2026', W / 2, H - base + 142); }
     som.efeito('clique'); const url = c.toDataURL('image/png');
-    $('#saida', el).innerHTML = `<img class="moldura-foto" alt="Sua foto" src="${url}" style="max-height:52vh"><div class="linha fim" style="justify-content:center;margin-top:.8em"><a class="btn verde" download="secret-office-2026.png" href="${url}">Salvar imagem (PNG)</a></div>`;
+    $('#saida', el).innerHTML = `<img class="moldura-foto" alt="Sua foto" src="${url}" style="max-height:52vh"><div class="linha fim" style="justify-content:center;margin-top:.8em"><a class="btn verde" download="secret-office-2026.png" href="${url}">Essa vai para o álbum! (PNG)</a></div>`;
   };
 }
 
@@ -484,7 +486,7 @@ async function fotografar(titulo = 'THE SECRET OFFICE', W = 1600, H = 1100) {
   return c.toDataURL('image/png');
 }
 function mostrarFoto(url, titulo, nome) {
-  const { el } = painel(`<p class="sub">Foto do escritório</p><h1>${esc(titulo)}</h1><img class="moldura-foto" alt="Foto" src="${url}" style="width:100%;max-height:58vh;object-fit:contain"><div class="linha fim"><a class="btn verde" download="${esc(nome)}.png" href="${url}">Salvar imagem (PNG)</a></div>`, { classe: 'larga', aoFechar: voltar });
+  const { el } = painel(`<p class="sub">Foto do escritório</p><h1>${esc(titulo)}</h1><img class="moldura-foto" alt="Foto" src="${url}" style="width:100%;max-height:58vh;object-fit:contain"><div class="linha fim"><a class="btn verde" download="${esc(nome)}.png" href="${url}">Essa vai para o álbum! (PNG)</a></div>`, { classe: 'larga', aoFechar: voltar });
   void el;
 }
 
@@ -571,7 +573,7 @@ function painelEu() {
   const { el, fechar } = painel(`<p class="sub">Seu personagem</p><h1>O que vamos fazer?</h1>
     <h3>Animações</h3><div class="chips">${[['danca', 'Dançar'], ['acenar', 'Acenar'], ['rir', 'Rir'], ['comemorar', 'Comemorar'], ['beijo', 'Mandar beijo'], ['espreguicar', 'Espreguiçar']].map(([k, n]) => `<button data-anim="${k}">${n}</button>`).join('')}</div>
     <h3>Expressão de agora</h3><div class="chips">${Object.entries(OPCOES.expressao).map(([k, n]) => `<button data-ex="${k}">${n}</button>`).join('')}</div>
-    <div class="linha fim"><button class="btn claro mini" data-id="guarda-roupa">Trocar de roupa</button></div>`, { classe: 'estreita', aoFechar: voltar });
+    <div class="linha fim"><button class="btn claro mini" data-id="guarda-roupa">Hoje eu vim de look novo!</button></div>`, { classe: 'estreita', aoFechar: voltar });
   el.addEventListener('click', (ev) => {
     const a = ev.target.closest('[data-anim]'), x = ev.target.closest('[data-ex]'), g = ev.target.closest('[data-id]');
     if (a && eu) { fechar(); if (a.dataset.anim === 'danca') eu.fazer([{ tipo: 'levantar' }, { tipo: 'expressar', e: 'rindo', seg: 8 }, { tipo: 'loop', loop: 'danca', dur: 8 }]); else eu.fazer([{ tipo: 'olhar', alvo: ctx.palco.camera.position.clone() }, { tipo: 'acao', nome: a.dataset.anim, dur: 2.6 }]); }
@@ -589,7 +591,7 @@ async function verNovidades() {
   const novas = r.lista.filter((i) => !i.lida && (!vistos || !vistos.has(i.id)));
   vistos = new Set(r.lista.map((i) => i.id));
   for (const i of novas.slice(0, 3).reverse()) {
-    avisar(`${i.de_nome.split(' ')[0]} ${NOME_TIPO[i.tipo] || 'interagiu com você'}${i.tipo === 'recado' ? `: “${i.texto}”` : '!'}`);
+    avisar(`${i.de_nome.split(' ')[0]} ${NOME_TIPO[i.tipo] || 'interagiu com você'}${i.tipo === 'recado' ? `: “${i.texto}”` : '!'}`, false, i.tipo === 'recado' ? 'carta' : 'presente');
     const e3 = ctx.esc3d, eu = e3?.eu(); if (eu && ctx.cena === 'escritorio') e3.interagir('recebido', i.de_id, eu.id, { icone: i.tipo === 'coracao' ? 'coracao' : i.tipo === 'presente' ? 'presente' : 'exclamacao' });
   }
 }

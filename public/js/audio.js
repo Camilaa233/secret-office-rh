@@ -94,6 +94,9 @@ export const som = {
     if (nome === 'sino') { for (const [f, g] of [[1318, 0.12], [1976, 0.06], [2637, 0.04]]) nota(f, t, 1.6, mestre, 'sine', g); }
     if (nome === 'magia') [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => nota(f, t + i * 0.09, 1.2, mestre, 'sine', 0.08));
     if (nome === 'papel') { const b = ctx.createBuffer(1, ctx.sampleRate * 0.25, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2); const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.frequency.value = 2400; g.gain.value = 0.12; s.buffer = b; s.connect(f); f.connect(g); g.connect(mestre); s.start(); }
+    if (nome === 'apito') { for (const [f, d, a] of [[784, 0.35, 0], [988, 0.5, 0.42]]) { const o = ctx.createOscillator(), g = ctx.createGain(), v = ctx.createOscillator(), vg = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f; v.frequency.value = 6; vg.gain.value = 9; v.connect(vg).connect(o.frequency); g.gain.setValueAtTime(0, t + a); g.gain.linearRampToValueAtTime(0.07, t + a + 0.05); g.gain.setValueAtTime(0.07, t + a + d - 0.08); g.gain.linearRampToValueAtTime(0, t + a + d); o.connect(g).connect(mestre); o.start(t + a); v.start(t + a); o.stop(t + a + d + 0.05); v.stop(t + a + d + 0.05); } }
+    if (nome === 'carimbo') { nota(140, t, 0.18, mestre, 'sine', 0.16); nota(70, t, 0.25, mestre, 'sine', 0.12); }
+    if (nome === 'flash') { nota(2400, t, 0.08, mestre, 'square', 0.02); nota(1800, t + 0.05, 0.3, mestre, 'sine', 0.05); }
     if (nome === 'tambor') { for (let i = 0; i < 14; i++) nota(110 + i * 4, t + i * 0.11, 0.1, mestre, 'triangle', 0.05 + i * 0.006); }
   },
 };
@@ -109,7 +112,7 @@ export function montarControleSom() {
   let tipo = 'mouse';
   const atualizar = () => {
     el.classList.toggle('mudo', pref.mudo); el.classList.toggle('tocando', tocando && !pref.mudo);
-    const rot = pref.mudo ? 'Ligar a música' : 'Silenciar a música'; botao.setAttribute('aria-label', rot); botao.title = rot; botao.setAttribute('aria-pressed', String(pref.mudo));
+    const rot = pref.mudo ? 'Solta o Jingle Bells! (ligar a música)' : 'Pausa nos sininhos (silenciar a música)'; botao.setAttribute('aria-label', rot); botao.title = rot; botao.setAttribute('aria-pressed', String(pref.mudo));
     if (document.activeElement !== faixa) faixa.value = String(pref.vol);
   };
   botao.addEventListener('pointerdown', (e) => { tipo = e.pointerType; });

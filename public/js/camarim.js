@@ -36,12 +36,12 @@ export function abrirCamarim(ctx, { cabecalho = '', aoSalvar, aoSair } = {}) {
   montar(false); palco.posicionar(...camarim.vista(0, lateral()));
 
   const el = document.createElement('div'); el.className = 'camarim';
-  el.innerHTML = `<div class="cam-topo"><div class="marca"><b>Camarim</b><span>${esc(oficial ? oficial.nome + ' · ' + oficial.cargo : 'Crie o seu personagem')}</span></div>${cabecalho ? `<div class="marca" style="padding:.5em .8em">${cabecalho.replace('margin:0 0 1.1em', '')}</div>` : ''}${aoSair ? '<button class="pilula" id="sair">Voltar ao escritório</button>' : '<span></span>'}</div>
+  el.innerHTML = `<div class="cam-topo"><div class="marca"><b>Camarim</b><span>${esc(oficial ? oficial.nome + ' · ' + oficial.cargo : 'Crie o seu personagem')}</span></div>${cabecalho ? `<div class="marca" style="padding:.5em .8em">${cabecalho.replace('margin:0 0 1.1em', '')}</div>` : ''}${aoSair ? '<button class="pilula" id="sair">De volta ao caos!</button>' : '<span></span>'}</div>
     <aside class="catalogo"><div class="abas" role="tablist">${ABAS.map(([id, nome, ic]) => `<button role="tab" data-aba="${id}" aria-selected="${id === aba}">${icone[ic]}${nome}</button>`).join('')}</div><div class="opcoes" role="tabpanel"></div></aside>
     <div class="cam-lado"><button class="redondo" id="desf" title="Desfazer" aria-label="Desfazer">${icone.desfazer}</button><button class="redondo" id="ref" title="Refazer" aria-label="Refazer">${icone.refazer}</button>
-      <button class="redondo" id="sorte" title="Combinação aleatória" aria-label="Combinação aleatória">${icone.dados}</button><button class="redondo" id="zoom" title="Zoom no rosto / corpo inteiro" aria-label="Zoom no rosto ou corpo inteiro">${icone.lupa}</button>
+      <button class="redondo" id="sorte" title="Me surpreenda, estilista! (combinação aleatória)" aria-label="Me surpreenda, estilista! Combinação aleatória">${icone.dados}</button><button class="redondo" id="zoom" title="Zoom no rosto / corpo inteiro" aria-label="Zoom no rosto ou corpo inteiro">${icone.lupa}</button>
       <button class="redondo" id="fav" title="Salvar nos favoritos" aria-label="Salvar nos favoritos">${icone.coracao}</button></div>
-    <div class="cam-base"><span class="pilula" style="cursor:default">Arraste para girar · role para aproximar</span>${oficial ? '<button class="btn claro mini" id="restaurar" style="background:#fffcf8">Restaurar meu visual</button>' : ''}<button class="btn" id="salvar">Salvar aparência</button></div>`;
+    <div class="cam-base"><span class="pilula" style="cursor:default">Arraste para girar · role para aproximar</span>${oficial ? '<button class="btn claro mini" id="restaurar" style="background:#fffcf8">Restaurar meu visual</button>' : ''}<button class="btn" id="salvar">Nasci para brilhar!</button></div>`;
   $('#telas').append(el); $('.trilha', el)?.style.setProperty('margin', '0');
   const painelOp = $('.opcoes', el);
 
@@ -109,7 +109,7 @@ export function abrirCamarim(ctx, { cabecalho = '', aoSalvar, aoSair } = {}) {
     e.target.disabled = true;
     try { await api('PUT', '/api/eu/avatar', { avatar: atual }); await ctx.recarregar(); salvo = JSON.stringify(atual); }
     catch (err) { e.target.disabled = false; return avisar(err.message, true); }
-    zoom = 0; camera(0.6); ctx.boneco.loop = null; ctx.boneco.tocar('comemorar'); ctx.boneco.falar('Ficou incrível!', 2.2); som.efeito('magia'); avisar('Visual salvo! Ficou incrível.');
+    zoom = 0; camera(0.6); ctx.boneco.loop = null; ctx.boneco.tocar('comemorar'); ctx.boneco.falar('Ficou incrível!', 2.2); som.efeito('magia'); avisar('Seu look foi oficialmente aprovado pelo Polo Norte.', false, 'selo');
     setTimeout(() => sair(aoSalvar), 2400);
   };
   desenhar();

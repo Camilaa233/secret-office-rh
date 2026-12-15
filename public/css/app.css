@@ -241,3 +241,18 @@ body.calmo .som-global .som-barras i{animation:none!important}
 .teste-entrada span{font-size:.9rem;color:var(--tinta-suave)}
 .teste-entrada .btn{justify-self:start;margin-top:4px}
 .pilula.teste{background:var(--laranja);color:var(--cafe);border-color:transparent;font-weight:700}
+
+/* avisos com símbolo: lacre dourado, envelope e presentinho */
+.aviso.com-selo,.aviso.com-carta,.aviso.com-presente{display:flex;align-items:center;gap:10px}
+.aviso-icone{flex:none;width:26px;height:26px;display:inline-block;position:relative}
+.aviso-icone.i-selo{border-radius:50%;background:radial-gradient(circle at 38% 34%,#f3d59a,#c6a05e 45%,#8e6a2c 100%);box-shadow:inset 0 0 0 3px rgba(255,255,255,.25),0 2px 4px rgba(0,0,0,.25);animation:carimbar .55s cubic-bezier(.2,1.6,.4,1) both}
+.aviso-icone.i-selo::after{content:"";position:absolute;inset:7px;border-radius:50%;border:2px solid rgba(100,55,25,.55)}
+@keyframes carimbar{0%{transform:scale(2.2) rotate(-25deg);opacity:0}60%{transform:scale(.88) rotate(4deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+.aviso-icone.i-carta{width:30px;height:21px;margin:0 -2px;background:#fffcf8;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.3);animation:cartaVoa .7s ease-out both;overflow:hidden}
+.aviso-icone.i-carta::before{content:"";position:absolute;left:0;right:0;top:-11px;height:22px;background:#eadbc8;transform:rotate(45deg) scale(.72);transform-origin:center}
+.aviso-icone.i-carta::after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:#a84a14;left:11px;top:7px}
+@keyframes cartaVoa{0%{transform:translate(-40px,10px) rotate(-18deg);opacity:0}100%{transform:none;opacity:1}}
+.aviso-icone.i-presente{background:linear-gradient(90deg,transparent 42%,#c6a05e 42% 58%,transparent 58%),#a84a14;border-radius:4px;top:3px;height:20px;animation:pularPresente .7s cubic-bezier(.3,1.8,.5,1) both}
+.aviso-icone.i-presente::before{content:"";position:absolute;left:-2px;right:-2px;top:-6px;height:7px;border-radius:3px;background:linear-gradient(90deg,transparent 42%,#c6a05e 42% 58%,transparent 58%),#c05a1e}
+@keyframes pularPresente{0%{transform:translateY(14px) scale(.6);opacity:0}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.aviso-icone{animation:none!important}}

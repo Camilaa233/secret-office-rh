@@ -17,8 +17,11 @@ export async function api(metodo, caminho, corpo) {
   return dados;
 }
 
-export function avisar(texto, ruim = false) {
-  const d = document.createElement('div'); d.className = 'aviso' + (ruim ? ' ruim' : ''); d.textContent = texto; $('#avisos').append(d);
+/** Aviso no rodapé. `tipo` dá um pequeno símbolo animado: 'selo' (lacre dourado carimbado), 'carta' (envelope deslizando) ou 'presente'. */
+export function avisar(texto, ruim = false, tipo = '') {
+  const d = document.createElement('div'); d.className = 'aviso' + (ruim ? ' ruim' : '') + (tipo ? ' com-' + tipo : '');
+  if (tipo) { const i = document.createElement('span'); i.className = 'aviso-icone i-' + tipo; i.setAttribute('aria-hidden', 'true'); d.append(i); if (tipo === 'selo') som.efeito('carimbo'); }
+  d.append(document.createTextNode(texto)); $('#avisos').append(d);
   setTimeout(() => d.remove(), 3800);
 }
 

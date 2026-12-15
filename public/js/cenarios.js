@@ -1,7 +1,9 @@
 // Cenários especiais: o camarim (personalização) e a sala do sorteio (revelação cinematográfica).
 import * as THREE from 'three';
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 import { mat } from './materiais.js';
 import { peca, caixa, presente } from './escritorio.js';
+import { presenteCarregado, caixinha, carregar, kenneyCarregado, kenney } from './ativos.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const cil = (r1, r2, h, m, pai, x, y, z, seg = 28) => peca(new THREE.CylinderGeometry(r1, r2, h, seg), m, pai, x, y, z);
@@ -57,7 +59,15 @@ export function criarSalaSorteio(palco) {
   // mesa de madeira
   cil(1.35, 1.35, 0.09, mat.madeira('#8a6242', 1.5, 1.5), g, 0, 1.0, 0, 48); cil(0.12, 0.16, 0.95, mat.madeira('#6f4d33', 0.4, 1), g, 0, 0.5, 0, 16); cil(0.6, 0.66, 0.07, mat.madeira('#6f4d33', 1, 1), g, 0, 0.035, 0, 32);
   peca(new THREE.CylinderGeometry(0.95, 0.95, 0.012, 40), mat.tecido('linho', '#eadfca', 3, 3), g, 0, 1.052, 0).castShadow = false;
-  const caixaP = presente(0.8, 0.72, 0.8, mat.papel('estrelas', '#A33D3D', '#D5B47B', 1, 1), '#D5B47B'); caixaP.position.set(0, 1.06, 0); g.add(caixaP);
+  // A caixinha 3D enviada pela organização; enquanto ela não carrega (ou se falhar), fica o presente feito em código.
+  let caixaP = presente(0.8, 0.72, 0.8, mat.papel('estrelas', '#A33D3D', '#D5B47B', 1, 1), '#D5B47B'); caixaP.position.set(0, 1.06, 0); g.add(caixaP);
+  const brilhoDentro = peca(new THREE.CircleGeometry(0.33, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd487', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), null, 0, 0, 0); brilhoDentro.castShadow = brilhoDentro.receiveShadow = false;
+  presenteCarregado().then(() => { const c = caixinha(0.86); if (!c) return; g.remove(caixaP); caixaP = c; caixaP.position.set(0, 1.06, 0); caixaP.rotation.y = -0.35; g.add(caixaP); brilhoDentro.position.y = c.userData.alturaTampa - 0.02; caixaP.add(brilhoDentro); api.caixa = caixaP; }).catch(() => {});
+  // fundo da sala do segredo: árvore estilizada com presentes e alguns pacotes no chão, na penumbra
+  carregar('arvorePoly').then((gl) => { const a = gl.scene; a.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.material.envMapIntensity = 0.6; } }); const b = new THREE.Box3().setFromObject(a), t = b.getSize(V3()), e = 3.1 / t.y; a.scale.setScalar(e); const b2 = new THREE.Box3().setFromObject(a), c = b2.getCenter(V3()); a.position.set(-2.9 - c.x, -b2.min.y, -2.6 - c.z); a.rotation.y = 0.5; g.add(a); }).catch(() => {});
+  kenneyCarregado().then(() => { for (const [n, x, z, h, r] of [['present-b-cube', 2.4, -1.9, 0.45, 0.3], ['present-b-rectangle', 2.9, -1.2, 0.35, -0.4], ['present-a-round', 2.1, -0.9, 0.3, 0.8], ['lantern', 3.2, -2.6, 1.1, 0], ['gingerbread-man', 0.55, 0.45, 0.13, -0.5]]) { const o = kenney(n); if (!o) continue; const b = new THREE.Box3().setFromObject(o); o.scale.setScalar(h / b.getSize(V3()).y); o.position.set(x, n.startsWith('ginger') ? 1.06 : 0, z); o.rotation.y = r; g.add(o); } }).catch(() => {});
+  const ehModelo = () => caixaP.userData.alturaTampa !== undefined;
+  const tampaBase = () => (ehModelo() ? caixaP.userData.alturaTampa : 0.72 * 0.78);
   // enfeites na mesa
   for (const [x, z, c] of [[-0.85, 0.45, '#D5B47B'], [0.8, 0.5, '#34483C'], [0.95, -0.2, '#A33D3D']]) peca(new THREE.SphereGeometry(0.09, 20, 16), mat.enfeite(c), g, x, 1.15, z);
   const vela = new THREE.Group(); vela.position.set(-0.95, 1.06, -0.2); g.add(vela); cil(0.07, 0.07, 0.22, mat.plastico('#f3ead9', 0.6), vela, 0, 0.11, 0, 16);
@@ -76,15 +86,27 @@ export function criarSalaSorteio(palco) {
   let explodiu = false;
   function soltarParticulas() { explodiu = true; pMat.opacity = 1; for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 0.5; pos[i * 3 + 1] = 1.7; pos[i * 3 + 2] = (Math.random() - 0.5) * 0.5; const a = Math.random() * 6.28, f = 0.4 + Math.random() * 1.6; vel[i * 3] = Math.cos(a) * f; vel[i * 3 + 1] = 1.2 + Math.random() * 2.6; vel[i * 3 + 2] = Math.sin(a) * f; } }
   const o = g.position;
-  return {
+  const api = {
     grupo: g, caixa: caixaP, dentro, foco, amb, feixe,
     vistas: { longe: [o.clone().add(V(0, 3.1, 9.5)), o.clone().add(V(0, 1.5, 0))], perto: [o.clone().add(V(0.6, 2.4, 4.6)), o.clone().add(V(0, 1.5, 0))], revela: [o.clone().add(V(0, 2.5, 5.0)), o.clone().add(V(0, 2.2, 0))] },
     soltarParticulas,
-    reiniciar() { explodiu = false; pMat.opacity = 0; dentro.intensity = 0; feixe.material.opacity = 0; foco.intensity = 60; amb.intensity = 0.32; const u = caixaP.userData; u.tampa.position.set(0, 0.72 * 0.78, 0); u.tampa.rotation.set(0, 0, 0); u.laco.scale.setScalar(1); u.laco.visible = true; caixaP.rotation.set(0, 0, 0); caixaP.position.y = 1.06; },
+    reiniciar() { explodiu = false; pMat.opacity = 0; dentro.intensity = 0; feixe.material.opacity = 0; foco.intensity = 60; amb.intensity = 0.32; const u = caixaP.userData; u.tampa.position.set(0, tampaBase(), 0); u.tampa.rotation.set(0, 0, 0); u.laco.scale.setScalar(1); u.laco.position.y = ehModelo() ? 0.196 : 0.72 * 0.22; u.laco.rotation.set(0, 0, 0); u.laco.visible = true; caixaP.rotation.set(0, ehModelo() ? -0.35 : 0, 0); caixaP.position.y = 1.06; brilhoDentro.material.opacity = 0; },
+    /** O laço se desfaz: sobe girando e encolhe (k de 0 a 1). */
+    soltarLaco(k) { const u = caixaP.userData, e = k * k; u.laco.scale.setScalar(1 - e); u.laco.rotation.y = k * 3.2; u.laco.position.y = (ehModelo() ? 0.196 : 0.72 * 0.22) + Math.sin(k * Math.PI) * 0.18; if (k >= 1) u.laco.visible = false; },
+    /** A tampa salta, hesita um instante e sai voando para trás girando; a luz de dentro acende junto. */
+    abrirTampa(k) {
+      const u = caixaP.userData, b = tampaBase(), sobe = Math.min(1, k / 0.35), voa = Math.max(0, (k - 0.35) / 0.65);
+      const tremor = sobe < 1 ? Math.sin(sobe * 40) * 0.02 * (1 - sobe) : 0;
+      u.tampa.position.set(-1.35 * voa * voa, b + 0.12 * Math.sin(sobe * Math.PI / 2) + 1.0 * Math.sin(voa * Math.PI) - 0.55 * voa * voa, -0.75 * voa);
+      u.tampa.rotation.set(-0.25 * sobe - 0.5 * voa, 0, tremor + 1.4 * voa);
+      dentro.intensity = 60 * k; feixe.material.opacity = 0.42 * k; brilhoDentro.material.opacity = 0.9 * Math.min(1, k * 2);
+    },
     atualizar(t, dt) {
       chama.scale.y = 1.8 + Math.sin(t * 13) * 0.25; luzVela.intensity = 3 + Math.sin(t * 11) * 0.5;
       const a = ar.geometry.attributes.position; for (let i = 0; i < 60; i++) { let y = a.getY(i) + dt * 0.05; if (y > 4.5) y = 0.5; a.setY(i, y); } a.needsUpdate = true;
+      if (brilhoDentro.material.opacity > 0) brilhoDentro.material.opacity = Math.max(0.35, brilhoDentro.material.opacity) * (0.92 + 0.08 * Math.sin(t * 9));
       if (explodiu) { for (let i = 0; i < N; i++) { vel[i * 3 + 1] -= dt * 0.9; for (let k = 0; k < 3; k++) { vel[i * 3 + k] *= 1 - dt * 0.7; pos[i * 3 + k] += vel[i * 3 + k] * dt; } if (pos[i * 3 + 1] < 1.1) vel[i * 3 + 1] = Math.abs(vel[i * 3 + 1]) * 0.3 + 0.1; } part.geometry.attributes.position.needsUpdate = true; }
     },
   };
+  return api;
 }

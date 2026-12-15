@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mat } from './materiais.js';
 import { criarBoneco, criarObjeto } from './boneco.js';
+import { kenneyCarregado, kenney, presenteCarregado, caixinha } from './ativos.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const COR = { pinheiro: '#34483C', oliva: '#87936E', vermelho: '#A33D3D', creme: '#F5EBDD', champagne: '#D8BD8B', madeira: '#86674F', ouro: '#D5B47B' };
@@ -342,9 +343,92 @@ export function criarEscritorio(palco) {
   pontos.push(marcar(arvore, 'arvore', 'Árvore de Natal', 'Sugestões de presentes'));
   const presentes = new THREE.Group(); g.add(presentes);
   const papeisPresente = [mat.papel('listras', '#A33D3D', '#F5EBDD', 2, 2), mat.papel('estrelas', '#34483C', '#D5B47B', 1, 1), mat.papel('bolinhas', '#f07d32', '#F5EBDD', 2, 2), mat.papel('estrelas', '#A33D3D', '#D5B47B', 1, 1), mat.papel('listras', '#F5EBDD', '#643719', 2, 2), mat.papel('bolinhas', '#7d2a2e', '#D8BD8B', 2, 2)];
-  [[-5.6, -4.3, 0.55, 0.5, 0.55, 0.2, 0], [-6.1, -3.2, 0.75, 0.5, 0.6, -0.3, 1], [-7.0, -3.0, 0.5, 0.4, 0.5, 0.5, 2], [-5.5, -3.5, 0.42, 0.34, 0.42, 0.9, 3], [-7.8, -3.5, 0.45, 0.7, 0.45, 0.1, 4], [-6.6, -2.7, 0.36, 0.28, 0.36, -0.6, 5], [-8.2, -4.4, 0.5, 0.45, 0.5, 0.3, 2], [-5.8, -5.5, 0.4, 0.35, 0.4, 0.6, 4]]
+  [[-7.0, -2.75, 0.5, 0.4, 0.5, 0.5, 2], [-5.25, -3.55, 0.42, 0.34, 0.42, 0.9, 3], [-6.75, -2.3, 0.36, 0.28, 0.36, -0.6, 5], [-8.2, -4.4, 0.5, 0.45, 0.5, 0.3, 2], [-5.8, -5.5, 0.4, 0.35, 0.4, 0.6, 4], [-8.4, -3.3, 0.45, 0.7, 0.45, 0.1, 4]]
     .forEach(([x, z, w, h, d, r, i]) => { const p = presente(w, h, d, papeisPresente[i], i % 2 ? '#D5B47B' : i === 0 ? '#34483C' : '#A33D3D'); p.position.set(x, 0.03, z); p.rotation.y = r; presentes.add(p); });
   pontos.push(marcar(presentes, 'presentes', 'Presentes', 'O sorteio e o meu segredo'));
+
+  // ----- maquete sobre a neve: base de exposição, trenzinho em volta e a vila de inverno (kit Kenney + texturas de neve) -----
+  const tlN = new THREE.TextureLoader(), texN = (u, cor) => { const t = tlN.load(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(7, 5.5); t.anisotropy = 8; if (cor) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const neveChao = new THREE.MeshStandardMaterial({ map: texN('/texturas/neve02_cor.jpg', true), roughnessMap: texN('/texturas/neve02_rug.jpg'), normalMap: texN('/texturas/neve02_normal.jpg'), normalScale: new THREE.Vector2(0.9, 0.9), color: '#fbf6f1', roughness: 1 });
+  const BX = 31, BZ = 23.5;
+  const plinto = caixa(BX + 0.9, 0.9, BZ + 0.9, mat.madeira('#5a3a22', 4, 0.4), g, 0, -1.02, 0, 0.3); plinto.castShadow = false;
+  caixa(BX + 1.15, 0.08, BZ + 1.15, mat.ouro(), g, 0, -1.47, 0, 0.04).castShadow = false; // filete dourado da base, como peça de coleção
+  const chaoNeve = peca(new RoundedBoxGeometry(BX, 0.4, BZ, 4, 0.18), neveChao, g, 0, -0.62, 0); chaoNeve.castShadow = false;
+  // montinhos de neve encostados na maquete
+  for (const [x, z, sx, sz] of [[-10.2, -6.8, 2.6, 1.6], [9.9, -7.2, 2.2, 1.4], [-10.4, 6.4, 1.8, 1.4], [11.6, 2.0, 1.6, 2.4]]) peca(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(sx, 0.45, sz), neveChao, g, x, -0.42, z).castShadow = false;
+
+  // trilho do trenzinho: retângulo de cantos arredondados em volta do escritório
+  const TR = { x: 11.6, z: 8.7, r: 2.6 }, ptsTrilho = [];
+  for (const [cx, cz, a0] of [[TR.x - TR.r, TR.z - TR.r, 0], [-(TR.x - TR.r), TR.z - TR.r, Math.PI / 2], [-(TR.x - TR.r), -(TR.z - TR.r), Math.PI], [TR.x - TR.r, -(TR.z - TR.r), Math.PI * 1.5]])
+    for (let i = 0; i <= 8; i++) { const a = a0 + (i / 8) * Math.PI / 2; ptsTrilho.push(V(cx + Math.cos(a) * TR.r, -0.38, cz + Math.sin(a) * TR.r)); }
+  const curva = new THREE.CatmullRomCurve3(ptsTrilho, true, 'centripetal'), compTrilho = curva.getLength();
+  const deslocada = (lado) => new THREE.CatmullRomCurve3(curva.getSpacedPoints(240).slice(0, -1).map((p, i, arr) => { const prox = arr[(i + 1) % arr.length], d = prox.clone().sub(p).normalize(); return p.clone().add(V(-d.z, 0, d.x).multiplyScalar(lado)); }), true);
+  const aco = mat.metal('#8d8f94', 0.35);
+  for (const lado of [-0.16, 0.16]) peca(new THREE.TubeGeometry(deslocada(lado), 400, 0.028, 6, true), aco, g, 0, 0.06, 0).castShadow = false;
+  { const nD = Math.floor(compTrilho / 0.36), dorm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.05, 0.12), mat.madeira('#6b4a32', 0.3, 0.3), nD), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    for (let i = 0; i < nD; i++) { const u = i / nD, p = curva.getPointAt(u), t = curva.getTangentAt(u); q.setFromAxisAngle(V(0, 1, 0), Math.atan2(t.x, t.z)); m4.compose(p.clone().add(V(0, 0.02, 0)), q, V(1, 1, 1)); dorm.setMatrixAt(i, m4); }
+    dorm.receiveShadow = true; g.add(dorm); }
+
+  const trem = [], fumaca = [];
+  let velTrem = 0.035, uTrem = 0.1, apito = 0;
+  const texFumaca = textura(64, 64, (x) => { const gr = x.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(0.6, 'rgba(240,236,232,.5)'); gr.addColorStop(1, 'rgba(240,236,232,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); });
+  const encaixar = (o, altura) => { const b = new THREE.Box3().setFromObject(o), t = b.getSize(V()); const s = altura / Math.max(t.y, 0.001); o.scale.multiplyScalar(s); const b2 = new THREE.Box3().setFromObject(o); o.position.y -= b2.min.y; return o; };
+  kenneyCarregado().then(() => {
+    const k = (nome, altura, x, y, z, rot = 0, pai = g, sombra = true) => { const o = kenney(nome, 1, sombra); if (!o) return null; encaixar(o, altura); const h = new THREE.Group(); h.add(o); h.position.set(x, y, z); h.rotation.y = rot; pai.add(h); return h; };
+    // vila de inverno em volta da maquete
+    const BASE = -0.42;
+    [[-12.6, -9.4, 'tree-snow-a', 4.2], [-9.6, -10.4, 'tree-snow-b', 3.4], [-5.4, -10.6, 'tree-snow-c', 2.8], [-1.2, -10.7, 'tree-snow-a', 3.6], [2.6, -10.5, 'tree-snow-b', 2.6], [6.6, -10.6, 'tree-snow-c', 3.4], [10.6, -10.2, 'tree-snow-a', 4.0], [14.0, -9.0, 'tree-snow-b', 3.0],
+      [-14.2, -5.6, 'tree-snow-c', 3.4], [-14.3, -1.0, 'tree-snow-a', 4.2], [-14.1, 3.4, 'tree-snow-b', 3.0], [-13.8, 8.8, 'tree-snow-a', 3.6], [14.4, -4.6, 'tree-decorated-snow', 3.2], [14.6, 9.6, 'tree-snow-c', 2.4]]
+      .forEach(([x, z, n, h], i) => k(n, h, x, BASE, z, i * 1.3));
+    k('snowman-hat', 1.5, 13.6, BASE, 6.4, -0.9); k('snowman', 1.1, 12.8, BASE, 7.6, -0.5);
+    k('reindeer', 1.3, -13.0, BASE, -3.2, 1.2); const treno = k('sled-long', 0.55, -12.6, BASE, -1.4, 1.4);
+    if (treno) for (const [n, dx] of [['present-a-cube', -0.25], ['present-b-rectangle', 0.25], ['present-a-round', 0]]) k(n, 0.34, dx, 0.3, dx * 0.6, 0.4, treno);
+    for (const [x, z] of [[-11.0, 10.4], [0.0, 10.4], [11.0, 10.4], [-14.3, -8.0], [14.3, 0.4]]) k('lantern', 1.6, x, BASE, z);
+    k('bench', 0.8, 6.0, BASE, 10.6, Math.PI); k('rocks-large', 0.9, -12.0, BASE, 10.2, 0.4); k('rocks-medium', 0.6, 9.0, BASE, -11.0, 1.1); k('snow-pile', 0.6, 3.4, BASE, 10.6, 0.3);
+    // casinhas de madeira com neve no telhado, atrás do escritório
+    const casinha = (x, z, rot, s) => { const c = new THREE.Group(); c.position.set(x, BASE, z); c.rotation.y = rot; c.scale.setScalar(s); g.add(c);
+      for (const [n, px, pz, r] of [['cabin-wall', 0, -0.5, 0], ['cabin-window-a', 0, 0.5, Math.PI], ['cabin-doorway', -0.5, 0, Math.PI / 2], ['cabin-wall-wreath', 0.5, 0, -Math.PI / 2]]) { const o = kenney(n); if (o) { o.position.set(px, 0, pz); o.rotation.y = r; c.add(o); } }
+      const t = kenney('cabin-roof-snow-chimney'); if (t) { t.position.set(0, 1, 0); c.add(t); } return c; };
+    casinha(-8.0, -12.2, 0, 1.6); casinha(5.0, -12.4, 0.2, 1.4);
+    // trenzinho: locomotiva + vagões seguindo o trilho
+    for (const [n, comp] of [['train-locomotive', 1.15], ['train-tender', 0.7], ['train-wagon', 0.9], ['train-wagon-logs', 0.9], ['train-wagon', 0.9]]) {
+      const o = kenney(n); if (!o) continue; const b = new THREE.Box3().setFromObject(o), t = b.getSize(V());
+      if (t.x > t.z) o.rotation.y = Math.PI / 2; // deixa o comprimento no eixo z
+      const s = comp / Math.max(t.x, t.z); o.scale.setScalar(s); const b2 = new THREE.Box3().setFromObject(o); o.position.sub(b2.getCenter(V())).setY(-b2.min.y);
+      const vag = new THREE.Group(); vag.add(o); g.add(vag); trem.push({ vag, comp, o });
+    }
+    if (trem[0]) { trem[0].vag.userData.ponto = { id: 'trem', rotulo: 'Trenzinho de Natal', dica: 'Piuí! Clique para apitar' }; pontos.push(trem[0].vag); }
+    // dentro do escritório: meias com os nomes da equipe, guirlandas, biscoitos e quebra-nozes
+    const varal = new THREE.Group(); varal.position.set(3.6, 2.5, -LZ / 2 + 0.12); g.add(varal);
+    peca(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V(-1.55, 0.1, 0), V(0, -0.22, 0.04), V(1.55, 0.1, 0)), 30, 0.012, 6), mat.tecido('cetim', '#A33D3D', 1, 1), varal).castShadow = false;
+    ['MÁRCIA', 'DIEGO', 'CAMILA', 'DÉBORA', 'JOÃO', 'SAMYRA', 'WÉRICA'].forEach((nome, i) => {
+      const u = i / 6, x = -1.38 + u * 2.76, y = 0.1 - Math.sin(u * Math.PI) * 0.16 - 0.06;
+      const meia = k(['sock-red-cane', 'sock-green-cane', 'sock-red', 'sock-green'][i % 4], 0.52, x, y - 0.52, 0.02, 0, varal); if (!meia) return;
+      const tag = peca(new THREE.PlaneGeometry(0.36, 0.1), new THREE.MeshStandardMaterial({ map: textura(256, 72, (c, w, h) => { c.fillStyle = '#fffcf8'; c.beginPath(); c.roundRect(2, 2, w - 4, h - 4, 18); c.fill(); c.strokeStyle = '#D5B47B'; c.lineWidth = 4; c.stroke(); c.fillStyle = '#643719'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 40px ${FONTE_TITULO}`; c.fillText(nome, w / 2, h / 2 + 2); }), roughness: 0.8, transparent: true }), varal, x, y - 0.06, 0.16);
+      tag.castShadow = false; tag.rotation.z = (i % 2 ? 1 : -1) * 0.06;
+      animar.push((t) => { meia.rotation.z = Math.sin(t * 1.1 + i) * 0.025; });
+    });
+    k('wreath-decorated', 0.75, 0, 2.55, 0.4, 0, porta); // guirlanda na porta
+    k('nutcracker', 1.0, -LX / 2 + 0.55, 0.03, 5.5, Math.PI / 2);
+    for (const [n, x, z, r] of [['gingerbread-man', 0.2, -0.05, 0.4], ['gingerbread-woman', -0.05, 0.25, -0.3], ['candy-cane-red', -0.3, 0.05, 1.2]]) k(n, n.startsWith('candy') ? 0.1 : 0.16, x, 0.93, z, r, mesinha).rotation.x = n.startsWith('candy') ? -Math.PI / 2 : 0;
+    for (const x of [-4.4, 0.4, 6.7]) for (const [n, dx, dy] of [['snowflake-a', -0.45, 0.5], ['snowflake-b', 0.15, 0.2], ['snowflake-c', 0.5, 0.65]]) { const f = k(n, 0.2, x + dx, 2.55 + dy, -LZ / 2 + 0.35, 0, g, false); if (f) animar.push((t) => { f.rotation.y = Math.sin(t * 0.7 + dx * 5) * 0.6; }); }
+  }).catch(() => {});
+  function atualizarTrem(dt, red) {
+    if (!trem.length) return; uTrem = (uTrem + (velTrem * (red ? 0.4 : 1)) * dt) % 1; apito = Math.max(0, apito - dt);
+    let dist = 0;
+    for (const c of trem) {
+      const u = ((uTrem - (dist + c.comp / 2) / compTrilho) % 1 + 1) % 1, p = curva.getPointAt(u), t = curva.getTangentAt(u);
+      c.vag.position.set(p.x, -0.34 + 0.06, p.z); c.vag.rotation.y = Math.atan2(t.x, t.z); dist += c.comp + 0.08;
+    }
+    if (!red && Math.random() < dt * (apito > 0 ? 14 : 3)) { const l = trem[0].vag, s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texFumaca, transparent: true, depthWrite: false, opacity: 0.8 })); s.position.copy(l.position).add(V(0, 1.05, 0)).add(V(Math.sin(l.rotation.y), 0, Math.cos(l.rotation.y)).multiplyScalar(0.35)); s.scale.setScalar(0.25); g.add(s); fumaca.push({ s, v: 0 }); }
+    for (let i = fumaca.length - 1; i >= 0; i--) { const f = fumaca[i]; f.v += dt; f.s.position.y += dt * 0.6; f.s.position.x += dt * 0.25; f.s.scale.setScalar(0.25 + f.v * 0.5); f.s.material.opacity = 0.8 * (1 - f.v / 2.2); if (f.v > 2.2) { g.remove(f.s); f.s.material.dispose(); fumaca.splice(i, 1); } }
+  }
+  animar.push((t, dt, red) => atualizarTrem(dt, red));
+
+  // caixinhas de presente 3D ao pé da árvore (a maior é o "Meu segredo")
+  presenteCarregado().then(() => {
+    for (const [x, z, h, r] of [[-6.1, -3.35, 0.95, -0.5], [-7.75, -3.25, 0.62, 0.6], [-5.55, -4.55, 0.5, 1.1]]) { const c = caixinha(h); if (!c) return; c.position.set(x, 0.03, z); c.rotation.y = r; presentes.add(c); }
+  }).catch(() => {});
 
   // ----- partículas: poeira dourada e efeitos (corações, Zzz, notas, conversa) -----
   const brilho = texEfeito('brilho');
@@ -687,6 +771,7 @@ export function criarEscritorio(palco) {
         c.b.atualizar(t, dt, { reduzido: red });
       }
     },
+    apitar() { apito = 2.2; velTrem = 0.07; setTimeout(() => { velTrem = 0.035; }, 4000); },
     todosOlham() { for (const c of pessoas) c.fazer([{ tipo: 'levantar' }, { tipo: 'loop', loop: null, dur: 0.1 }, { tipo: 'olhar', alvo: camPos().clone() }, { tipo: 'acao', nome: 'acenar' }, { tipo: 'esperar', dur: 3 }]); },
   };
   aplicarLuz();
