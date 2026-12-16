@@ -41,7 +41,7 @@ export const PECAS = {
   mousepad: { nome: 'Mousepad vermelho', grupo: 'telas', onde: 'mesa', topo: [.003, ret(.235, .195)] },
   headset: { nome: 'Fone com microfone', grupo: 'telas', onde: 'mesa' },
 
-  ar_split: { nome: 'Ar-condicionado', grupo: 'clima', onde: 'parede', z: 2.1 },
+  ar_split: { nome: 'Ar-condicionado', grupo: 'clima', onde: 'parede', z: 2.04 },
   ar_portatil: { nome: 'Ar portátil', grupo: 'clima', onde: 'chao' },
   ventilador: { nome: 'Ventilador', grupo: 'clima', onde: 'chao', liga: 'Ventilador' },
 

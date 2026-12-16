@@ -68,7 +68,7 @@ def casca():
         if nome == 'e':  # friso do forro e tampa redonda
             cx(.008, D / 2, ALT - .03, .016, D, .03, 'tetoR', .004); disco(0, D - .24, 1.80, .048, .007, 'brancoP', 'x', 36); [disco(.006, D - .24 + s * .030, 1.80, .0035, .002, 'plast', 'x', 10) for s in (-1, 1)]
         if nome == 'f':  # espera amarela do ar-condicionado, com os anéis do conduíte
-            E = p.curva([(1.72, D + .01, 2.18), (1.72, D - .035, 2.185), (1.695, D - .075, 2.215), (1.655, D - .085, 2.245)], 64); add(p.tubo('mang', E, .0150 + .0016 * (np.arange(64) // 2 % 2), M['mangueira'], 16)); disco(1.72, D - .004, 2.18, .024, .004, 'concreto', 'y', 20)
+            E = p.curva([(1.32, D + .01, 2.08), (1.32, D - .035, 2.085), (1.295, D - .075, 2.115), (1.255, D - .085, 2.145)], 64); add(p.tubo('mang', E, .0150 + .0016 * (np.arange(64) // 2 % 2), M['mangueira'], 16)); disco(1.32, D - .004, 2.08, .024, .004, 'concreto', 'y', 20)
         parte(nome)
 
 # ---------- peças de hoje ----------
