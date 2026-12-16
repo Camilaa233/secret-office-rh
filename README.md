@@ -15,7 +15,7 @@ Dentro da sala de reunião aparece o botão **Personalizar a sala**. A sala é v
 - **Minhas salas**: salva versões com nome e foto, abre, marca como favorita e apaga. O histórico guarda sozinho as últimas 24 versões. Desfazer e refazer valem enquanto o editor está aberto.
 - **Teto e luz**: cor e acabamento do teto (céu, estrelas, ripado e outros), dia, fim de tarde ou noite, e acender ou apagar as lâmpadas. Até oito lâmpadas acesas iluminam a sala de verdade.
 - **Rabiscar**: caneta, borracha e cores nas quatro paredes e em qualquer lousa. O traço vai para onde ele começa.
-- As peças aumentam e diminuem de 50% a 200% (botões ou teclas + e −).
+- As peças aumentam e diminuem por igual de 50% a 200% (botões ou teclas + e −) e esticam em uma direção só puxando as bolinhas das quinas, dos lados e de cima.
 - Andando na sala, dá para olhar para cima e abrir a porta de verdade, que mostra o corredor.
 - Tudo fica guardado só no navegador de quem mexeu (`localStorage`: `sala-reuniao-v1` é a sala de agora, `sala-reuniao-salvas` são as salvas e o histórico).
 

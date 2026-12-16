@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GRUPOS, PECAS, PAREDES, TETO, CLIMAS, ARRUMACOES, PORTA, LADOS, pacoteDe } from './catalogo.js';
 import { PAPEIS, TINTAS, tintaDe, temTinta, carregarMarca, amostra } from './papel.js';
-import { daArrumacao, dentro, GIRO_PAREDE, TAMANHO } from './mobilia.js';
+import { daArrumacao, dentro, GIRO_PAREDE, TAMANHO, ESTICA } from './mobilia.js';
 import { cheio } from './rabisco.js';
 import { salvas, historico, achar, salvarSala, registrar, apagar, favoritar, quando } from './salvas.js';
 import { PASTA, REV } from '../v7/config.js';
@@ -73,8 +73,8 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
   }
   /** Leva a câmera para a frente da parede ou da lousa. */
   function mirarRisco(k) {
-    if (!donoDe(k)) k = 'f'; risco.onde = k; mostrarRisco(); const f = folhaDe(k); if (!f) return; f.malha.updateWorldMatrix(true, false); const c = new THREE.Vector3().setFromMatrixPosition(f.malha.matrixWorld), n = new THREE.Vector3(0, 0, 1).transformDirection(f.malha.matrixWorld), s = f.malha.getWorldScale(new THREE.Vector3()).x;
-    ir({ a: Math.atan2(n.x, n.z) / graus, e: Math.asin(limitar(n.y, -1, 1)) / graus + 2, c, meia: [f.w * s / 2 + .08, f.h * s / 2 + .08] });
+    if (!donoDe(k)) k = 'f'; risco.onde = k; mostrarRisco(); const f = folhaDe(k); if (!f) return; f.malha.updateWorldMatrix(true, false); const c = new THREE.Vector3().setFromMatrixPosition(f.malha.matrixWorld), n = new THREE.Vector3(0, 0, 1).transformDirection(f.malha.matrixWorld), s = f.malha.getWorldScale(new THREE.Vector3());
+    ir({ a: Math.atan2(n.x, n.z) / graus, e: Math.asin(limitar(n.y, -1, 1)) / graus + 2, c, meia: [f.w * s.x / 2 + .08, f.h * s.y / 2 + .08] });
   }
   /** Onde o ponteiro toca a folha, em milímetros. */
   function naFolha(f, r) { const M = new THREE.Matrix4().copy(f.malha.matrixWorld).invert(), o = r.origin.clone().applyMatrix4(M), d = r.direction.clone().transformDirection(M); if (d.z >= -.02) return null; const t = -o.z / d.z; return t > 0 ? [(o.x + d.x * t + f.w / 2) * 1000, (o.y + d.y * t + f.h / 2) * 1000, f.malha.localToWorld(new THREE.Vector3(o.x + d.x * t, o.y + d.y * t, 0)).distanceTo(r.origin)] : null; }
@@ -109,17 +109,67 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
     const d = sel && mob.item(sel); barra.hidden = !d; if (!d) return; const P = PECAS[d.p], t = trocas(d.p), b = (a, i, n) => `<button type="button" data-a="${a}" aria-label="${n}" title="${n}" ${a === gaveta ? 'aria-expanded="true"' : ''}>${ic(i)}</button>`;
     let extra = ''; if (gaveta === 'troca') extra = `<div class="of-gaveta">${t.map((k) => `<button type="button" class="of-cartao" data-troca="${k}" ${k === d.p ? 'aria-current' : ''}><img src="${mini(k)}" alt="" width="72" height="72"><span>${PECAS[k].nome}</span></button>`).join('')}</div>`;
     if (gaveta === 'cor' && P.cor) extra = `<div class="of-gaveta">${P.cor[1].map((k, i) => `<button type="button" class="of-cor" data-cor="${k}" style="--c:${k}" aria-label="Cor ${i + 1}" ${(d.cor || P.cor[1][0]) === k ? 'aria-current' : ''}></button>`).join('')}${outraCor('data-pecalivre', d.cor || P.cor[1][0], d.cor && !P.cor[1].includes(d.cor))}</div>`;
-    const solta = !P.preso && P.onde !== 'cadeira', k = d.s || 1; barra.innerHTML = `${extra}<strong>${P.nome}${solta && k !== 1 ? ` <small>${Math.round(k * 100)}%</small>` : ''}</strong><div class="of-acoes">${d.lado || P.onde === 'cadeira' ? '' : b('esq', 'esq', 'Girar para a esquerda') + b('dir', 'dir', 'Girar para a direita')}${solta ? b('menos', 'menos', 'Diminuir') + b('mais', 'mais', 'Aumentar') : ''}${P.luz ? b('luz', 'luz', d.off ? 'Acender' : 'Apagar') : ''}${t.length > 1 ? b('troca', 'troca', 'Trocar por outro modelo') : ''}${P.cor ? b('cor', 'cor', 'Mudar a cor') : ''}${P.liga ? b('liga', 'liga', d.on ? 'Desligar' : 'Ligar') : ''}${solta ? b('copia', 'copia', 'Duplicar') : ''}${b('lixo', 'lixo', 'Tirar da sala')}</div>`;
+    const solta = estica(d); barra.innerHTML = `${extra}<strong>${P.nome}${solta ? ` <small>${medidas(d)}</small>` : ''}</strong>${solta && (d.e || d.s) ? '<button type="button" class="of-real" data-a="real">Tamanho original</button>' : ''}<div class="of-acoes">${d.lado || P.onde === 'cadeira' ? '' : b('esq', 'esq', 'Girar para a esquerda') + b('dir', 'dir', 'Girar para a direita')}${solta ? b('menos', 'menos', 'Diminuir') + b('mais', 'mais', 'Aumentar') : ''}${P.luz ? b('luz', 'luz', d.off ? 'Acender' : 'Apagar') : ''}${t.length > 1 ? b('troca', 'troca', 'Trocar por outro modelo') : ''}${P.cor ? b('cor', 'cor', 'Mudar a cor') : ''}${P.liga ? b('liga', 'liga', d.on ? 'Desligar' : 'Ligar') : ''}${solta ? b('copia', 'copia', 'Duplicar') : ''}${b('lixo', 'lixo', 'Tirar da sala')}</div>`;
   }
 
   // ---------- marcação da peça escolhida ----------
   const marca = new THREE.Group(), matMarca = new THREE.MeshBasicMaterial({ color: '#f07d32', depthTest: false, transparent: true, opacity: .95 }), lados = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), matMarca); m.renderOrder = 50; m.raycast = () => {}; marca.add(m); return m; });
   function marcar() {
-    marca.removeFromParent(); const i = sel && mob.inst.get(sel); if (!i) return; const [a, b] = i.meta.caixa, parede = i.dado.lado, f = .015, x0 = a[0] - f, x1 = b[0] + f, p0 = (parede ? a[2] : a[1]) - f, p1 = (parede ? b[2] : b[1]) + f, e = Math.min(.016, Math.max(.0045, (x1 - x0) * .02)), altura = PECAS[i.dado.p].onde === 'cadeira' ? .8 : PECAS[i.dado.p].onde === 'teto' ? a[2] - .01 : .012;
+    marca.removeFromParent(); const i = sel && mob.inst.get(sel); if (!i) return; const [a, b] = i.meta.caixa, parede = i.dado.lado, f = .015, x0 = a[0] - f, x1 = b[0] + f, p0 = (parede ? a[2] : a[1]) - f, p1 = (parede ? b[2] : b[1]) + f, e = Math.min(.016, Math.max(.0045, (x1 - x0) * .02)), altura = planoDe(i);
     const por = (m, x, p, w, h) => { if (parede) { m.position.set(x, p, .012); m.scale.set(w, h, .002); } else { m.position.set(x, altura, -p); m.scale.set(w, .002, h); } };
     por(lados[0], (x0 + x1) / 2, p0, x1 - x0 + e, e); por(lados[1], (x0 + x1) / 2, p1, x1 - x0 + e, e); por(lados[2], x0, (p0 + p1) / 2, e, p1 - p0); por(lados[3], x1, (p0 + p1) / 2, e, p1 - p0); i.raiz.add(marca);
   }
-  function escolher(id) { sel = id; gaveta = null; marcar(); mostrarBarra(); raiz.classList.toggle('com-peca', !!id); }
+  // ---------- alças: bolinhas nas quinas e nos lados para esticar a peça ----------
+  const estica = (d) => !PECAS[d.p].preso && PECAS[d.p].onde !== 'cadeira', medidas = (d) => { const [a, b] = mob.inst.get(d.id).meta.caixa; return [0, 1, 2].filter((j) => !(d.lado && j === 1)).map((j) => Math.max(1, Math.round((b[j] - a[j]) * 100))).join(' × ') + ' cm'; };
+  /** Altura em que ficam o contorno e as alças: no tampo das mesas, no chão para o resto. */
+  const planoDe = (i) => { const P = PECAS[i.dado.p]; return P.onde === 'cadeira' ? .8 : P.onde === 'teto' ? i.meta.caixa[0][2] - .01 : P.topo ? mob.topoDe(i)[0] + .004 : .012; };
+  const bolinhaDe = (desenho) => { const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), g = c.getContext('2d'); g.beginPath(); g.arc(32, 32, 25, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 9; g.strokeStyle = '#f07d32'; g.stroke(); if (desenho) { g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#643719'; g.stroke(new Path2D('M32 18V46M25 25l7-7 7 7M25 39l7 7 7-7')); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false, toneMapped: false }); };
+  const matBola = bolinhaDe(false), matAltura = bolinhaDe(true), dedo = matchMedia('(pointer: coarse)'), alcas = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0], [0, 0, 1]].map(([u, v, h = 0]) => { const s = new THREE.Sprite(h ? matAltura : matBola); s.renderOrder = 60; s.raycast = () => {}; s.userData.vai = [u, v, h]; s.visible = false; return s; });
+  const naTela = (v) => { v.project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; };
+  /** A cada quadro: alças do mesmo tamanho na tela e, nas peças pequenas, afastadas para sobrar onde pegar a peça. */
+  function porAlcas() {
+    const i = sel && mob.inst.get(sel), ok = i && estica(i.dado) && i.raiz.visible && grupoAberto !== 'riscar'; for (const s of alcas) { s.visible = !!ok; if (ok && s.parent !== i.raiz) i.raiz.add(s); else if (!ok) s.removeFromParent(); } if (!ok) return;
+    const [a, b] = i.meta.caixa, parede = i.dado.lado, q = parede ? 2 : 1, h = parede ? .013 : planoDe(i), c = [(a[0] + b[0]) / 2, (a[q] + b[q]) / 2], px = 2 * Math.tan(LENTE / 2 * graus) / innerHeight, m = cam.position.distanceTo(i.raiz.getWorldPosition(v3)) * px, largo = dedo.matches ? 25 : 21;
+    const meia = [0, q].map((j) => Math.max((b[j] - a[j]) / 2 + .015, m * (dedo.matches ? 44 : 32))), teto = PECAS[i.dado.p].onde === 'teto', fina = b[2] - a[2] < .03;
+    for (const s of alcas) {
+      const [u, v, alto] = s.userData.vai; s.scale.setScalar((alto ? largo * 1.25 : u && v ? largo : largo * .74) * px); if (alto) { s.visible = !parede && !fina && Math.abs(orb.e) < 78; s.position.set(c[0], teto ? a[2] - m * 40 : b[2] + m * 34, -c[1]); continue; }
+      if (!u || !v) s.visible = meia[u ? 1 : 0] > m * 44; const x = c[0] + u * meia[0], y = c[1] + v * meia[1]; if (parede) s.position.set(x, y, h); else s.position.set(x, h, -y);
+    }
+  }
+  function pegarAlca(e) {
+    if (!sel) return null; porAlcas(); let m = null, k = e.pointerType === 'mouse' ? 15 : 26; for (const s of alcas) if (s.visible) { const [x, y] = naTela(s.getWorldPosition(new THREE.Vector3())), d = Math.hypot(x - e.clientX, y - e.clientY); if (d < k) { k = d; m = s; } } return m;
+  }
+  function setaDe(s) { // cursor na direção em que a alça puxa
+    const i = mob.inst.get(sel), [u, v, alto] = s.userData.vai; if (alto) return 'ns-resize'; const p = s.position, f = i.dado.lado ? [p.x - u * .05, p.y - v * .05, p.z] : [p.x - u * .05, p.y, p.z + v * .05], A = naTela(i.raiz.localToWorld(new THREE.Vector3(...p))), B = naTela(i.raiz.localToWorld(new THREE.Vector3(...f))), g = (Math.atan2(A[1] - B[1], A[0] - B[0]) / graus + 360 + 22.5) % 180; return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][Math.floor(g / 45)];
+  }
+  /** Onde o ponteiro toca o plano da alça, nas medidas da peça [largura, fundo ou altura na parede, altura]. */
+  function noPuxador(A, e) {
+    const r = mirar(e).clone().applyMatrix4(A.inv), q = r.intersectPlane(A.plano, new THREE.Vector3()); return q && q.length() < 12 ? (A.parede ? [q.x, 0, q.y] : [q.x, -q.z, q.y]) : null;
+  }
+  function comecarPuxao(s, e) {
+    const i = mob.inst.get(sel), d = i.dado, [u, v, alto] = s.userData.vai, parede = !!d.lado; i.raiz.updateMatrixWorld(true);
+    const A = { vai: parede ? [u, 0, v] : [u, v, alto && (PECAS[d.p].onde === 'teto' ? -1 : 1)], parede, inv: i.raiz.matrixWorld.clone().invert(), d: JSON.parse(JSON.stringify(d)), k: mob.escalaDe(d), caixa: i.meta.caixa.map((c) => [...c]), filhos: mob.filhos(d.id).filter((f) => PECAS[f.p].onde !== 'cadeira').map((f) => [f.id, f.x, f.y]), cursor: setaDe(s) };
+    const n = new THREE.Vector3(0, parede ? 0 : 1, parede ? 1 : 0); if (alto) { n.copy(cam.position).applyMatrix4(A.inv).sub(s.position).setY(0).normalize(); } A.plano = new THREE.Plane().setFromNormalAndCoplanarPoint(n, s.position); A.q = noPuxador(A, e); return A.q && A;
+  }
+  /** A peça cresce só para o lado puxado: o lado oposto fica parado. */
+  function puxar(A, e) {
+    const q = noPuxador(A, e), d = mob.item(sel); if (!q || !d) return; const [a, b] = A.caixa, f = [1, 1, 1], s = d.s || 1;
+    const aplicado = (f) => { // dado com as medidas novas e a origem corrigida para o lado oposto não sair do lugar
+      const o = [0, 1, 2].map((j) => (A.vai[j] ? (A.vai[j] > 0 ? a[j] : b[j]) * (1 - f[j]) : 0)), n = { ...A.d, e: A.k.map((k, j) => Math.round(k * f[j] / s * 1e4) / 1e4) }; if (n.e.every((k) => k === 1)) delete n.e;
+      if (A.parede) { n.x += o[0] * ({ f: 1, i: -1, e: 1, d: -1 })[n.lado]; n.z += o[2]; } else { const [x, y] = mob.girar(o[0], o[1], n.g); n.x += x; n.y += y; } return [n, o];
+    };
+    const cabe = (f) => { const [n] = aplicado(f), c = { ...n }; mob.conter(c); return Math.hypot(c.x - n.x, c.y - n.y, (c.z || 0) - (n.z || 0)) < .002 && c.lado === n.lado; }, jaCabia = cabe(f);
+    for (const j of [0, 1, 2]) if (A.vai[j]) {
+      const L = b[j] - a[j]; if (L < 1e-4) continue; const lim = (v) => limitar(v, Math.min(1, Math.max(ESTICA[0] / A.k[j], .01 / L)), Math.max(1, ESTICA[1] / A.k[j])); f[j] = lim((Math.round((L + A.vai[j] * (q[j] - A.q[j])) * 100) / 100) / L); const teto = PECAS[d.p].onde === 'teto'; if (j === 2 && !A.parede) { const livre = teto ? mob.ALT - .3 : mob.ALT - (d.em ? mob.inst.get(sel).raiz.getWorldPosition(v3).y : 0) - .02; f[j] = Math.min(f[j], Math.max(1, livre / L)); }
+      if (jaCabia && f[j] > 1 && !cabe(f)) { let x = 1, y = f[j]; for (let n = 0; n < 9; n++) { f[j] = (x + y) / 2; if (cabe(f)) x = f[j]; else y = f[j]; } f[j] = x; } // bateu na parede ou na porta: para ali
+    }
+    const [n, o] = aplicado(f); delete d.e; Object.assign(d, n); firmar(d); // o que está em cima fica onde estava, a não ser que o tampo acabe
+    for (const [id, x, y] of A.filhos) { const c = mob.item(id); if (c) { c.x = x - o[0]; c.y = y - o[1]; firmar(c); } } for (const id of mob.familia(sel).slice(1)) if (!A.filhos.some(([k]) => k === id)) firmar(mob.item(id)); marcar(); mostrarBarra();
+  }
+  /** Volta a peça às medidas de verdade. */
+  function tamanhoReal() { const d = mob.item(sel); if (!d) return; const k = mob.escalaDe(d); mexer((x) => { delete x.e; delete x.s; mob.encaixar(mob.inst.get(x.id)); for (const f of mob.filhos(x.id)) if (PECAS[f.p].onde !== 'cadeira') { f.x /= k[0]; f.y /= k[1]; } }); for (const id of mob.familia(sel).slice(1)) firmar(mob.item(id)); guardar(); mostrarBarra(); }
+
+  let ensinou = false; function escolher(id) { if (id && !ensinou && mob.item(id) && estica(mob.item(id))) { ensinou = true; avisar('Puxe as bolinhas para esticar a peça para o lado que quiser.'); } sel = id; gaveta = null; marcar(); mostrarBarra(); raiz.classList.toggle('com-peca', !!id); }
 
   // ---------- mudanças ----------
   const foto = () => JSON.stringify(mob.estado), lembrar = (f = foto()) => { if (historia[historia.length - 1] !== f) historia.push(f); if (historia.length > 60) historia.shift(); futuro = []; setas(); };
@@ -170,9 +220,9 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
   // ---------- minhas salas ----------
   /** Foto pequena da sala, sempre do mesmo ângulo. */
   function fotografar() {
-    const R = palco.renderer, c2 = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, .1, 60), guardada = { ...orb, c: orb.c.clone() }, abre = Math.tan(17 * graus) * Math.min(1, innerWidth / innerHeight / 1.5); marca.visible = false;
+    const R = palco.renderer, c2 = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, .1, 60), guardada = { ...orb, c: orb.c.clone() }, abre = Math.tan(17 * graus) * Math.min(1, innerWidth / innerHeight / 1.5); marca.visible = false; const bolas = alcas.filter((s) => s.visible); for (const s of bolas) s.visible = false;
     try { posicionar(c2, { a: 24, e: 40, r: 2.0 / abre, c: new THREE.Vector3(mob.W / 2, .9, -mob.D / 2) }, false); R.render(palco.scene, c2); const C = R.domElement, h = Math.min(C.height, C.width / 1.5), w = h * 1.5, t = Object.assign(document.createElement('canvas'), { width: 264, height: 176 }); t.getContext('2d').drawImage(C, (C.width - w) / 2, (C.height - h) / 2, w, h, 0, 0, 264, 176); return t.toDataURL('image/jpeg', .78); }
-    catch { return ''; } finally { marca.visible = true; Object.assign(orb, guardada); posicionar(cam, orb); }
+    catch { return ''; } finally { marca.visible = true; for (const s of bolas) s.visible = true; Object.assign(orb, guardada); posicionar(cam, orb); }
   }
   const limpo = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), retrato = (r) => (/^data:image\/jpeg;base64,[\w+/=]+$/.test(r.foto) ? `<img src="${r.foto}" alt="" width="132" height="88">` : '<span class="of-semfoto"></span>');
   let apagando = null;
@@ -194,7 +244,7 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
   // ---------- cliques ----------
   const ACOES = {
     desfazer, refazer, restaurar, pronto: () => fechar(), salas: alternarSalas, cima: () => { olhandoCima = !olhandoCima; ligar.olhar?.(olhandoCima); nomes(); }, porta: () => { const e = mob.estado; e.porta = !e.porta; mob.salvar(); nomes(); ligar.porta?.(e.porta); },
-    mais: () => dimensionar(1), menos: () => dimensionar(-1), luz: () => aplicar((e) => { const d = e.itens.find((i) => i.id === sel); if (d.off) delete d.off; else d.off = true; }),
+    real: tamanhoReal, mais: () => dimensionar(1), menos: () => dimensionar(-1), luz: () => aplicar((e) => { const d = e.itens.find((i) => i.id === sel); if (d.off) delete d.off; else d.off = true; }),
     borracha: () => { risco.apaga = !risco.apaga; mostrarRisco(); }, limpar: limparRisco, porlousa: porLousa,
     esq: () => mexer((d) => { d.g = (d.g + 15) % 360; }), dir: () => mexer((d) => { d.g = (d.g - 15) % 360; }), copia: duplicar, lixo: tirar,
     troca: () => { gaveta = gaveta === 'troca' ? null : 'troca'; mostrarBarra(); }, cor: () => { gaveta = gaveta === 'cor' ? null : 'cor'; mostrarBarra(); },
@@ -254,19 +304,20 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
     firmar(d); if (P.onde === 'parede') i.raiz.visible = true; marcar();
   }
   tela.addEventListener('pointerdown', (e) => {
-    if (!ativa || ocupado) return; if (!painelSalas.hidden) { fecharSalas(); return; } document.activeElement?.blur(); ponteiros.set(e.pointerId, [e.clientX, e.clientY]); tela.setPointerCapture(e.pointerId); if (ponteiros.size === 2) { if (arrasto?.risco) acabarRisco(arrasto, false); delete orb.alvoR; if (arrasto?.peca && arrasto.andou >= 6) guardar(); arrasto = { pinca: dist(), r: orb.r }; return; } if (ponteiros.size > 2) return;
+    if (!ativa || ocupado) return; if (!painelSalas.hidden) { fecharSalas(); return; } document.activeElement?.blur(); ponteiros.set(e.pointerId, [e.clientX, e.clientY]); tela.setPointerCapture(e.pointerId); if (ponteiros.size === 2) { if (arrasto?.risco) acabarRisco(arrasto, false); delete orb.alvoR; if ((arrasto?.peca && arrasto.andou >= 6 || arrasto?.alca) && arrasto.antes !== foto()) { lembrar(arrasto.antes); guardar(); } arrasto = { pinca: dist(), r: orb.r }; return; } if (ponteiros.size > 2) return;
     if (grupoAberto === 'riscar' && e.button === 0) { const antes = foto(), m = comecarRisco(e); if (m) { arrasto = { ...m, antes, nada: !m.risco }; return; } }
+    const bola = grupoAberto !== 'riscar' && e.button === 0 && pegarAlca(e), puxao = bola && comecarPuxao(bola, e); if (puxao) { arrasto = { x: e.clientX, y: e.clientY, andou: 0, alca: puxao, antes: foto() }; tela.style.cursor = puxao.cursor; return; }
     const id = grupoAberto === 'riscar' ? null : pegarPeca(e); arrasto = { x: e.clientX, y: e.clientY, andou: 0, peca: id, antes: foto() };
   });
   const dist = () => { const [a, b] = [...ponteiros.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
   tela.addEventListener('pointermove', (e) => {
-    if (!ativa) return; if (!ponteiros.has(e.pointerId)) { if (e.pointerType === 'mouse' && !ocupado) tela.style.cursor = grupoAberto === 'riscar' ? 'crosshair' : pegarPeca(e) ? 'pointer' : 'grab'; return; }
+    if (!ativa) return; if (!ponteiros.has(e.pointerId)) { if (e.pointerType === 'mouse' && !ocupado) { const bola = grupoAberto !== 'riscar' && pegarAlca(e); tela.style.cursor = grupoAberto === 'riscar' ? 'crosshair' : bola ? setaDe(bola) : pegarPeca(e) ? 'pointer' : 'grab'; } return; }
     ponteiros.set(e.pointerId, [e.clientX, e.clientY]); if (!arrasto || ocupado || arrasto.nada) return; if (arrasto.risco) return continuarRisco(e); if (arrasto.pinca) { if (ponteiros.size >= 2) { orb.r = limitar(arrasto.r * arrasto.pinca / dist(), orb.meia ? .6 : 2.6, orb.base * 1.4); orb.mexeu = true; } return; }
-    const dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y; arrasto.x = e.clientX; arrasto.y = e.clientY; arrasto.andou += Math.abs(dx) + Math.abs(dy); if (arrasto.andou < 6) return;
+    const dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y; arrasto.x = e.clientX; arrasto.y = e.clientY; arrasto.andou += Math.abs(dx) + Math.abs(dy); if (arrasto.alca) { if (arrasto.andou >= 3) puxar(arrasto.alca, e); return; } if (arrasto.andou < 6) return;
     if (arrasto.peca) { if (sel !== arrasto.peca) escolher(arrasto.peca); tela.style.cursor = 'grabbing'; arrastar(e); } else { delete orb.alvo; delete orb.alvoE; orb.a -= dx * .35; orb.e = limitar(orb.e + dy * .25, -84, 86); tela.style.cursor = 'grabbing'; }
   });
   const soltar = (e) => {
-    if (!ponteiros.delete(e.pointerId) || !ativa) return; const a = arrasto; if (a?.pinca) { if (!ponteiros.size) arrasto = null; return; } arrasto = null; tela.style.cursor = 'grab'; if (!a || a.nada) return; if (a.risco) return acabarRisco(a);
+    if (!ponteiros.delete(e.pointerId) || !ativa) return; const a = arrasto; if (a?.pinca) { if (!ponteiros.size) arrasto = null; return; } arrasto = null; tela.style.cursor = 'grab'; if (!a || a.nada) return; if (a.risco) return acabarRisco(a); if (a.alca) { if (a.antes !== foto()) { lembrar(a.antes); guardar(); mostrarBarra(); } return; }
     if (a.andou < 6) { if (e.type === 'pointerup') { escolher(a.peca); if (!a.peca && grupoAberto === 'paredes') { const q = naParede(mirar(e)); if (q && q.z > 0 && q.z < mob.ALT && q.x > 0 && q.x < ('fi'.includes(q.lado) ? mob.W : mob.D)) escolherParede(q.lado, false); } } } else if (a.peca && a.antes !== foto()) { lembrar(a.antes); guardar(); if (sel) { for (const id of mob.familia(sel)) mob.sombrear(mob.inst.get(id)); mostrarBarra(); } }
   };
   tela.addEventListener('pointerup', soltar); tela.addEventListener('pointercancel', soltar);
@@ -286,7 +337,7 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
     fundoAntes = palco.scene.background; palco.scene.background = new THREE.Color('#cdb796'); orb = { a: 24, e: 44, r: 4, base: 4, mexeu: false, foco: null, meia: null, c: new THREE.Vector3(mob.W / 2, .62, -mob.D / 2) }; encaixarLente(); abrirGrupo(DE_COR[grupoAberto] ? 'mesas' : grupoAberto); escolher(null); registrar(mob.estado, fotografar); avisar(matchMedia('(pointer: coarse)').matches ? 'Toque numa peça e arraste. Arraste o fundo para girar a sala.' : 'Arraste uma peça para mover. Arraste o fundo para girar a sala.');
   }
   function fechar() {
-    if (!ativa) return; if (arrasto?.risco) acabarRisco(arrasto); arrasto = null; escolher(null); anotar(); ativa = false; ponteiros.clear(); fecharSalas(); document.body.classList.remove('personalizando'); topo.hidden = painel.hidden = true; naSala.hidden = false; olhandoCima = false; nomes(); cam.fov = lenteAntes; cam.clearViewOffset(); cam.updateProjectionMatrix(); palco.scene.background = fundoAntes;
+    if (!ativa) return; if (arrasto?.risco) acabarRisco(arrasto); arrasto = null; escolher(null); porAlcas(); anotar(); ativa = false; ponteiros.clear(); fecharSalas(); document.body.classList.remove('personalizando'); topo.hidden = painel.hidden = true; naSala.hidden = false; olhandoCima = false; nomes(); cam.fov = lenteAntes; cam.clearViewOffset(); cam.updateProjectionMatrix(); palco.scene.background = fundoAntes;
     for (const p of Object.values(partes)) p.visible = true; for (const i of mob.inst.values()) i.raiz.visible = true; mob.porta.grupo.visible = true; mob.porta.costas.visible = false; tela.style.cursor = 'grab'; guardar(); aoFechar();
   }
   // ---------- botões de quem está andando na sala ----------
@@ -295,7 +346,7 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
   return {
     /** O passeio preenche: olhar(paraCima) e porta(aberta). */
     ligar, olhando(cima) { if (cima !== olhandoCima) { olhandoCima = cima; nomes(); } },
-    get ativa() { return ativa; }, abrir, fechar, tecla, quadro() { olhar(); matMarca.opacity = calmo() ? .95 : .75 + .2 * Math.sin(performance.now() / 260); },
+    get ativa() { return ativa; }, abrir, fechar, tecla, quadro() { olhar(); porAlcas(); matMarca.opacity = calmo() ? .95 : .75 + .2 * Math.sin(performance.now() / 260); },
     /** Chamado a cada troca de sala. */
     entrar(s) { sala = s; mob = s.mobilia || null; naSala.hidden = !mob; olhandoCima = false; nomes(); },
     escolher, por, trocar, abrirGrupo, get orb() { return orb; }, get sel() { return sel; },

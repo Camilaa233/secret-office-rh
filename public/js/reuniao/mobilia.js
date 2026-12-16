@@ -1,5 +1,5 @@
 // Peças soltas da sala de reunião: carrega os modelos, coloca cada uma no lugar e cuida das sombras de contato.
-// Um item = { id, p: peça, x, y, g: giro em graus, em: id de quem está embaixo, lado: parede, z: altura na parede, cor, s: tamanho (1 = real), on: girando, off: lâmpada apagada, r: rabiscos }.
+// Um item = { id, p: peça, x, y, g: giro em graus, em: id de quem está embaixo, lado: parede, z: altura na parede, cor, s: tamanho (1 = real), e: quanto esticou em [largura, fundo, altura], on: girando, off: lâmpada apagada, r: rabiscos }.
 // x/y são metros na planta (ou na superfície de quem está embaixo). Na parede, x corre ao longo dela.
 import * as THREE from 'three';
 import { modelo, imagem, mapaDeLuz, assado } from '../v7/sala.js';
@@ -10,7 +10,9 @@ import { conferirTracos, criarFolha } from './rabisco.js';
 
 const graus = Math.PI / 180, CHAVE = 'sala-reuniao-v1', limitar = THREE.MathUtils.clamp;
 export const GIRO_PAREDE = { f: 0, e: 90, d: -90, i: 180 };
-export const TAMANHO = [.5, 2]; // quanto uma peça pode diminuir e aumentar
+export const TAMANHO = [.5, 2]; // quanto uma peça pode diminuir e aumentar por igual
+export const ESTICA = [.25, 4]; // e quanto pode encolher e esticar em cada direção
+const NORMAL = [1, 1, 1];
 const EIXO = { ventilador: { y: 1.36, z: .03, inc: 14, eixo: 'z', v: -17 }, vent_teto: { y: -.275, z: 0, inc: 0, eixo: 'y', v: 9 } }; // partes que giram
 const CLIMA = { dia: { amb: [1, 1, 1], painel: 1, lamp: .30 }, tarde: { amb: [.60, .47, .37], painel: .25, lamp: .8 }, noite: { amb: [.12, .13, .19], painel: 0, lamp: 1 } };
 
@@ -36,7 +38,7 @@ export function daArrumacao(nome) {
 export function validar(e, W, D) {
   try {
     if (!e || !Array.isArray(e.itens)) return null; const num = (v, p = 0) => (Number.isFinite(v) ? v : p), ids = new Set(), itens = [];
-    for (const i of e.itens.slice(0, 150)) { if (!Object.hasOwn(PECAS, i.p) || !Number.isInteger(i.id) || ids.has(i.id)) continue; ids.add(i.id); itens.push({ id: i.id, p: i.p, x: num(i.x), y: num(i.y), g: num(i.g), ...(i.em && { em: i.em }), ...(GIRO_PAREDE[i.lado] !== undefined && { lado: i.lado, z: num(i.z, 1) }), ...(/^#[0-9a-f]{6}$/.test(i.cor) && { cor: i.cor }), ...(i.on && { on: true }), ...(i.off && { off: true }), ...(Number.isFinite(i.s) && i.s !== 1 && { s: limitar(i.s, ...TAMANHO) }), ...(PECAS[i.p].risca && i.r?.length && { r: conferirTracos(i.r) }) }); }
+    for (const i of e.itens.slice(0, 150)) { if (!Object.hasOwn(PECAS, i.p) || !Number.isInteger(i.id) || ids.has(i.id)) continue; ids.add(i.id); itens.push({ id: i.id, p: i.p, x: num(i.x), y: num(i.y), g: num(i.g), ...(i.em && { em: i.em }), ...(GIRO_PAREDE[i.lado] !== undefined && { lado: i.lado, z: num(i.z, 1) }), ...(/^#[0-9a-f]{6}$/.test(i.cor) && { cor: i.cor }), ...(i.on && { on: true }), ...(i.off && { off: true }), ...(Number.isFinite(i.s) && i.s !== 1 && { s: limitar(i.s, ...TAMANHO) }), ...(Array.isArray(i.e) && i.e.length === 3 && i.e.every(Number.isFinite) && i.e.some((k) => k !== 1) && { e: i.e.map((k) => limitar(k, ESTICA[0] / TAMANHO[1], ESTICA[1] / TAMANHO[0])) }), ...(PECAS[i.p].risca && i.r?.length && { r: conferirTracos(i.r) }) }); }
     const soltos = new Set(itens.filter((i) => !i.em).map((i) => i.id)); for (let n = 0, ant = -1; n < 9 && soltos.size !== ant; n++) { ant = soltos.size; for (const i of itens) if (soltos.has(i.em)) soltos.add(i.id); } // sem ninguém pendurado em quem não existe
     if (e.v !== 2) for (const i of itens) if (!i.em) { const L = 'ed'.includes(i.lado || '-') ? D / 2.9 : W / 2.8; i.x *= L; i.y *= D / 2.9; } // a sala encolheu: aproxima a arrumação antiga
     const hex = (c) => /^#[0-9a-f]{6}$/.test(c), parede = (p) => ({ cor: hex(p?.cor) ? p.cor : hex(e.parede) ? e.parede : PAREDES[0], ...(p?.papel && PAPEIS.some(([k]) => k === p.papel) && { papel: p.papel }), ...((hex(p?.tinta) || TINTAS.some(([k]) => k === p?.tinta)) && { tinta: p.tinta }), ...(p?.r?.length && { r: conferirTracos(p.r) }) }); // e.parede: de quando havia uma cor só
@@ -83,12 +85,12 @@ export async function carregarMobilia(palco, s, caixa, [, , W, D], aoAndar = () 
     if (PECAS[d.p].risca) { const [w, h, z, f, inc = 0, sz = 0, sy = 0] = PECAS[d.p].risca, g = new THREE.Group(); i.folha = criarFolha(w, h, palco.fraco); i.folha.malha.position.set(0, z + h / 2, f); g.position.set(0, sz, -sy); g.rotation.x = inc * graus; g.add(i.folha.malha); corpo.add(g); }
     return i;
   }
-  const escalaDe = (d) => (PECAS[d.p].onde === 'cadeira' && d.em ? escalaDe(estado.itens.find((o) => o.id === d.em) || {}) : d.s || 1);
-  const aumentada = (b, k) => (k === 1 ? b : { ...b, caixa: b.caixa.map((v) => v.map((n) => n * k)), ...(b.sombra && { sombra: b.sombra.map((n) => n * k) }) });
+  const escalaDe = (d) => (PECAS[d.p].onde === 'cadeira' && d.em ? escalaDe(estado.itens.find((o) => o.id === d.em) || { p: d.p }) : (d.e || NORMAL).map((k) => k * (d.s || 1))); // [largura, fundo, altura]
+  const aumentada = (b, k, parede) => (k.every((n) => n === 1) ? b : { ...b, caixa: b.caixa.map((v) => v.map((n, j) => n * k[j])), ...(b.sombra && { sombra: b.sombra.map((n, j) => n * (j % 2 ? k[parede ? 2 : 1] : k[0])) }) });
   /** Superfície de cima, já no tamanho da peça: [altura, contorno]. */
-  const topoDe = (i) => { const T = PECAS[i.dado.p].topo, k = i.dado.s || 1; return T && (k === 1 ? T : [T[0] * k, T[1].map(([x, y]) => [x * k, y * k])]); };
+  const topoDe = (i) => { const T = PECAS[i.dado.p].topo, k = escalaDe(i.dado); return T && (k.every((n) => n === 1) ? T : [T[0] * k[2], T[1].map(([x, y]) => [x * k[0], y * k[1]])]); };
   function encaixar(i) { // posição da peça a partir do dado
-    const d = i.dado, P = PECAS[d.p], mae = d.em ? inst.get(d.em) : null, k = escalaDe(d); if (i.s !== k) { i.s = k; i.corpo.scale.setScalar(k); i.meta = aumentada(i.base, k); }
+    const d = i.dado, P = PECAS[d.p], mae = d.em ? inst.get(d.em) : null, k = escalaDe(d), chave = k.join(); if (i.chave !== chave) { i.chave = chave; i.s = Math.cbrt(k[0] * k[1] * k[2]); i.corpo.scale.set(k[0], k[2], k[1]); i.meta = aumentada(i.base, k, P.onde === 'parede'); }
     if (d.lado) { const a = d.x; i.raiz.position.set(...{ f: [a, d.z, -D + .001], i: [a, d.z, -.001], e: [.001, d.z, -a], d: [W - .001, d.z, -a] }[d.lado]); i.raiz.rotation.y = GIRO_PAREDE[d.lado] * graus; }
     else { i.raiz.position.set(d.x, P.onde === 'teto' ? ALT : mae && P.onde !== 'cadeira' ? topoDe(mae)[0] : 0, -d.y); i.raiz.rotation.y = d.g * graus; }
     const pai = mae ? mae.raiz : grupo; if (i.raiz.parent !== pai) pai.add(i.raiz);

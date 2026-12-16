@@ -92,7 +92,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .of-registro [aria-pressed=true] svg{fill:var(--laranja)}
 .of-registro .certeza{padding:0 12px;background:#b3261e!important;color:#fff!important;font-weight:700}
 .of-ponta{display:inline-block;width:var(--p);height:var(--p);margin-right:8px;border-radius:50%;background:currentColor;vertical-align:middle}
-#of-barra small{font-size:.9rem;font-weight:500}
+#of-barra small{font-size:.9rem;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+#of-barra .of-real{padding:6px 10px;border:0;border-radius:9px;background:#e9d8bd;color:#3b2012;font:inherit;font-size:.85rem;font-weight:600;cursor:pointer}#of-barra .of-real:hover{background:#dfc9a6}
 #of-cartoes .of-cartao:hover,.of-gaveta .of-cartao:hover{background:#e9d8be}
 #of-painel{position:fixed;z-index:6;left:0;top:0;bottom:0;width:324px;display:grid;grid-template-rows:auto 1fr;background:#f5ebdd;box-shadow:4px 0 20px rgba(40,25,15,.25)}
 #of-abas{display:flex;flex-wrap:wrap;gap:5px;font-size:.93rem;padding:max(14px,env(safe-area-inset-top)) 14px 12px max(14px,env(safe-area-inset-left))}
