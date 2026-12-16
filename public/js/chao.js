@@ -25,7 +25,7 @@ export function mapearChao(modelo, limites, inicio, vaos = []) {
   };
   modelo.updateMatrixWorld(true);
   modelo.traverse((o) => {
-    if (!o.isMesh || !o.visible) return; const pos = o.geometry.attributes.position, idx = o.geometry.index, n = idx ? idx.count : pos.count;
+    if (!o.isMesh || !o.visible || o.userData.vazio) return; const pos = o.geometry.attributes.position, idx = o.geometry.index, n = idx ? idx.count : pos.count;
     for (let t = 0; t < n; t += 3) {
       for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, idx ? idx.getX(t + k) : t + k).applyMatrix4(o.matrixWorld);
       const alto = Math.max(v[0].y, v[1].y, v[2].y), baixo = Math.min(v[0].y, v[1].y, v[2].y); if (baixo > ALTO) continue;

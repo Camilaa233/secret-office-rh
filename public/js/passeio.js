@@ -5,7 +5,7 @@ import { carregarRH, carregarAmbiente } from './v7/sala.js';
 import { darVida } from './v7/rh.js';
 import { mapearChao } from './chao.js';
 import { LUGARES, DENTRO, INICIO } from './lugares.js';
-import { prepararSala, montarPassagens, mostrarVizinhas, tornarAtual, atravessou, ALTURA } from './passagens.js';
+import { prepararSala, montarPassagens, mostrarVizinhas, tornarAtual, atravessou, abrirPorta, ALTURA } from './passagens.js';
 import { som, montarControleSom } from './audio.js';
 import { criarOficina } from './reuniao/oficina.js';
 
@@ -24,7 +24,7 @@ const vaosDe = (L) => L.portas.filter((p) => p[0] && p[4]).map((p) => { const d 
 async function pegarVizinhas(qual) { for (const p of LUGARES[qual].portas) if (p[0] && p[4] && !prontas.has(p[0])) { if (nome !== qual) return; try { const s = await pegar(p[0]); for (const m of s.materiais) for (const t of [m.map, m.lightMap]) if (t) { palco.renderer.initTexture(t); } } catch { /* tenta de novo na próxima visita */ } await espera(50); } liberarMemoria(); }
 async function pegar(qual, aoAndar) {
   if (salas.has(qual)) { const s = await salas.get(qual); salas.delete(qual); salas.set(qual, Promise.resolve(s)); return s; }
-  const L = LUGARES[qual], p = (qual === 'rh' ? carregarRH(palco, aoAndar) : carregarAmbiente(palco, qual, L.limites, aoAndar)).then((s) => { s.chao = mapearChao(s.solido, L.limites, L.inicio, vaosDe(L)); if (s.trem) s.viver = darVida(s); prepararSala(s); montarPassagens(s, qual); tornarAtual(s); prontas.set(qual, s); return s; });
+  const L = LUGARES[qual], p = (qual === 'rh' ? carregarRH(palco, aoAndar) : carregarAmbiente(palco, qual, L.limites, aoAndar)).then((s) => { if (s.mobilia) abrirPorta(qual, s.mobilia.estado.porta); s.chao = mapearChao(s.solido, L.limites, L.inicio, vaosDe(L)); if (s.trem) s.viver = darVida(s); prepararSala(s); montarPassagens(s, qual); tornarAtual(s); prontas.set(qual, s); return s; });
   salas.set(qual, p); p.catch(() => salas.delete(qual)); return p;
 }
 async function liberarMemoria() { // aparelhos simples guardam menos salas abertas
@@ -40,7 +40,7 @@ async function irPara(qual, vindoDe = null, aoAndar) {
   clearTimeout(demora); ocupar(s, qual);
   const L = LUGARES[qual], porta = L.portas.find((p) => p[0] === vindoDe);
   let x, y, g; if (porta) { const d = DENTRO[porta[3]]; [x, y] = s.chao.perto(porta[1] + d[0] * .7, porta[2] + d[1] * .7); g = porta[6] === undefined ? Math.atan2(d[0], d[1]) : porta[6] * graus; } else { [x, y] = s.chao.perto(L.inicio[0], L.inicio[1]); g = L.inicio[2] * graus; }
-  Object.assign(eu, { x, y, vx: 0, vy: 0, giro: g, olhar: -.06, alto: s.chao.altura(x, y) }); enquadrar();
+  Object.assign(eu, { x, y, vx: 0, vy: 0, giro: g, olhar: -.06, alvo: null, alto: s.chao.altura(x, y) }); enquadrar();
   await quadrosProntos(); veu.dataset.texto = ''; veu.classList.remove('fechado'); trocando = false; liberarMemoria(); pegarVizinhas(qual);
 }
 /** Faz de s a sala atual. */
@@ -75,6 +75,7 @@ function contornar(chao, dx, dy) {
 function quadro(dt, t) {
   if (!sala) return; for (const [, s] of prontas) if (s.grupo.parent) { s.viver?.(dt, calmo()); for (const m of s.materiais) if (m.name === 'Luzinha' && m.userData.brilho) m.emissiveIntensity = m.userData.brilho * (calmo() ? 1 : .82 + .18 * Math.sin(t * 2.2)); }
   if (trocando) return; if (oficina.ativa) return oficina.quadro();
+  if (eu.alvo != null) { const f = eu.alvo - eu.olhar; eu.olhar += calmo() || Math.abs(f) < .004 ? f : f * Math.min(1, dt * 5); if (eu.olhar === eu.alvo) eu.alvo = null; }
   const tem = (a) => [...teclas].some((k) => ANDA[k] === a), chao = sala.chao;
   eu.giro += ((tem('gira-d') ? 1 : 0) - (tem('gira-e') ? 1 : 0)) * dt * 1.9;
   let fr = (tem('frente') ? 1 : 0) - (tem('tras') ? 1 : 0) - alavanca.y, la = (tem('dir') ? 1 : 0) - (tem('esq') ? 1 : 0) + alavanca.x, vel = tem('corre') ? CORRER : ANDAR, qx = 0, qy = 0;
@@ -115,7 +116,7 @@ function mirar(e) {
   const o = raio.ray.origin, d = raio.ray.direction, [x0, y0, x1, y1] = LUGARES[nome].limites, ox = o.x, oy = -o.z, dx = d.x, dy = -d.z, piso = d.y < 0 ? -o.y / d.y : Infinity; let alvo = null, perto = piso;
   for (const p of LUGARES[nome].portas) { // cada porta é um retângulo na sua parede
     const n = DENTRO[p[3]], desce = dx * n[0] + dy * n[1]; if (desce >= 0) continue; const k = ((p[1] - ox) * n[0] + (p[2] - oy) * n[1]) / desce, lado = (ox + dx * k - p[1]) * Math.abs(n[1]) + (oy + dy * k - p[2]) * Math.abs(n[0]), z = o.y + d.y * k;
-    if (k > 0 && k < perto && z < ALTURA && Math.abs(lado) < (p[4] || .94) / 2) { alvo = { porta: p, lado }; perto = k; }
+    if (k > 0 && k < perto && z < ALTURA && Math.abs(lado) < (p[4] || .94) / 2 && !(p[7] && p[4] && z > p[7].alto)) { alvo = { porta: p, lado }; perto = k; }
   }
   if (alvo) return alvo; const cx = dx > 0 ? (x1 - ox) / dx : dx < 0 ? (x0 - ox) / dx : Infinity, cy = dy > 0 ? (y1 - oy) / dy : dy < 0 ? (y0 - oy) / dy : Infinity, parede = Math.min(cx, cy), k = Math.min(parede, piso), x = ox + dx * k, y = oy + dy * k;
   return { x, y, piso: piso < parede };
@@ -124,7 +125,7 @@ tela.addEventListener('pointerdown', (e) => { if (trocando || arrasto || oficina
 tela.addEventListener('pointermove', (e) => { if (oficina.ativa) return;
   if (arrasto?.id === e.pointerId) {
     const dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y; arrasto.x = e.clientX; arrasto.y = e.clientY; arrasto.andou += Math.abs(dx) + Math.abs(dy); if (arrasto.andou < 6) return;
-    const s = e.pointerType === 'touch' ? .0052 : .0036; eu.giro -= dx * s; eu.olhar = limitar(eu.olhar + dy * s * .8, -1.1, 1.0); tela.style.cursor = 'grabbing'; esconderDica();
+    const s = e.pointerType === 'touch' ? .0052 : .0036; eu.giro -= dx * s; eu.alvo = null; eu.olhar = limitar(eu.olhar + dy * s * .9, -1.3, 1.5); oficina.olhando(eu.olhar > .8); tela.style.cursor = 'grabbing'; esconderDica();
   } else if (e.pointerType === 'mouse' && sala && !trocando) tela.style.cursor = mirar(e).porta ? 'pointer' : 'grab';
 });
 const soltar = (e, clicou) => {
@@ -162,8 +163,12 @@ aviso.onclick = () => { aviso.blur(); if (portaPerto && !trocando) atravessar(po
 // ---------- começo ----------
 if (!palco) { veu.dataset.texto = 'Este aparelho não conseguiu abrir o escritório em 3D.'; barra.hidden = true; } else {
   const sol = new THREE.DirectionalLight('#fff8ee', 1.7); sol.position.set(3, 4, -1); palco.scene.add(marca, new THREE.HemisphereLight('#ffffff', '#d9c2a6', 1.6), sol); // as lâmpadas só valem para o trenzinho
-  oficina = criarOficina({ palco, avisar, calmo, som: (n) => som.efeito(n), aoAbrir() { parar(); fecharMenu(); teclas.clear(); alavanca.x = alavanca.y = 0; eu.vx = eu.vy = 0; aviso.hidden = true; portaPerto = null; },
-    aoFechar() { const L = LUGARES[nome]; sala.grupo.updateMatrixWorld(true); sala.chao = mapearChao(sala.solido, L.limites, L.inicio, vaosDe(L)); [eu.x, eu.y] = sala.chao.perto(eu.x, eu.y); esconderDica(); enquadrar(); } }); // os móveis mudaram: refaz o mapa do chão
+  oficina = criarOficina({ palco, avisar, calmo, som: (n) => som.efeito(n), aoAbrir() { parar(); fecharMenu(); teclas.clear(); alavanca.x = alavanca.y = 0; eu.vx = eu.vy = 0; aviso.hidden = true; portaPerto = null; eu.alvo = null; for (const v of sala.vaos) v.grupo.visible = false; for (const g of [...palco.scene.children]) if (g.userData.sala && g !== sala.grupo) palco.scene.remove(g); },
+    aoFechar() { const L = LUGARES[nome]; abrirPorta(nome, sala.mobilia.estado.porta); sala.mobilia.assentarPorta(); if (sala.mobilia.estado.porta) pegarVizinhas(nome); sala.grupo.updateMatrixWorld(true); sala.chao = mapearChao(sala.solido, L.limites, L.inicio, vaosDe(L)); [eu.x, eu.y] = sala.chao.perto(eu.x, eu.y); esconderDica(); enquadrar(); } }); // os móveis mudaram: refaz o mapa do chão
+  Object.assign(oficina.ligar, {
+    olhar(cima) { eu.alvo = cima ? 1.32 : -.06; esconderDica(); },
+    porta(aberta) { const s = sala, L = LUGARES[nome], aqui = nome; parar(); abrirPorta(aqui, aberta); s.mobilia.assentarPorta(); s.grupo.updateMatrixWorld(true); s.chao = mapearChao(s.solido, L.limites, L.inicio, vaosDe(L)); [eu.x, eu.y] = s.chao.perto(eu.x, eu.y); s.mobilia.mexerPorta(); if (aberta) pegarVizinhas(aqui); },
+  });
   palco.aoQuadro(quadro); som.preparar(); montarControleSom();
   if (new URLSearchParams(location.search).has('depurar')) Object.assign(window, { __p: { palco, eu, irPara, andarAte, LUGARES, get sala() { return sala; }, get nome() { return nome; }, get trocando() { return trocando; }, quadro, oficina } }); // só para testes
   const pedida = location.hash.slice(1), primeira = Object.hasOwn(LUGARES, pedida) ? pedida : INICIO;

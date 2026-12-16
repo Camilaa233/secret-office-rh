@@ -1,5 +1,5 @@
 # Sala de reunião real (fotos e vídeo IMG_0512) com móveis soltos: a casca da sala sai vazia e cada peça sai sozinha, com luz e sombra próprias.
-# uso: blender -b --python arte3d/reuniao.py -- <pasta> <casca|hoje|opcoes> <ver|assar> [peças]
+# uso: blender -b --python arte3d/reuniao.py -- <pasta> <casca|hoje|opcoes|mais|luzes|arte> <ver|assar> [peças]
 # Convenções: origem no centro da base; quem usa senta do lado -y e a peça olha para -y. Peça de parede: origem na parede, saindo para -y.
 import ast, sys
 A_ = sys.argv[sys.argv.index('--') + 1:]; PASTA, PARTE, FAZER = A_[:3]; SO = A_[3].split(',') if len(A_) > 3 else None
@@ -64,12 +64,14 @@ def casca():
         for v in [*vao, (C, C)]:
             if v[0] - x > .02: q = a + u * (x + v[0]) / 2 + n * .007; cx(q[0], q[1], 0, *((v[0] - x, .014) if abs(u[0]) > .5 else (.014, v[0] - x)), .075, 'rodape', .004)
             x = v[1]
-        if nome == 'd': porta(W - .005, PORTA_Y, -90, None, False, lado=-1)  # no canto, maçaneta para o lado da cadeira com o casaco
+        if nome == 'd': i_ = marca(); porta(W - .005, PORTA_Y, -90, None, False, lado=-1); FOLHA = G['moveis'][i_ + 3:]; del G['moveis'][i_ + 3:]  # no canto, maçaneta para o lado da cadeira com o casaco
         if nome == 'e':  # friso do forro e tampa redonda
             cx(.008, D / 2, ALT - .03, .016, D, .03, 'tetoR', .004); disco(0, D - .24, 1.80, .048, .007, 'brancoP', 'x', 36); [disco(.006, D - .24 + s * .030, 1.80, .0035, .002, 'plast', 'x', 10) for s in (-1, 1)]
         if nome == 'f':  # espera amarela do ar-condicionado, com os anéis do conduíte
             E = p.curva([(1.32, D + .01, 2.08), (1.32, D - .035, 2.085), (1.295, D - .075, 2.115), (1.255, D - .085, 2.145)], 64); add(p.tubo('mang', E, .0150 + .0016 * (np.arange(64) // 2 % 2), M['mangueira'], 16)); disco(1.32, D - .004, 2.08, .024, .004, 'concreto', 'y', 20)
         parte(nome)
+    CASCA['folha'] = FOLHA; DOB = V3((W - .0155, PORTA_Y - .41, 0)); bpy.context.view_layer.update(); R = Mx.Translation(DOB) @ Mx.Rotation(rad(88), 4, 'Z') @ Mx.Translation(-DOB); CASCA['folhaA'] = []  # dobradiça no canto; abre para dentro, encostando na parede 'i'
+    for o in FOLHA: c = o.copy(); c.data = o.data.copy(); bpy.context.scene.collection.objects.link(c); c.matrix_basis = R @ o.matrix_world; CASCA['folhaA'].append(c); c.hide_render = True
 
 # ---------- peças de hoje ----------
 def mesa_madeira():  # pinho colado sobre estrutura de ferro
@@ -205,4 +207,4 @@ def fonte():  # carregador com etiqueta amarela e cabos embolados
     fio([(.012, .056, .014), (.02, .09, .012), (.06, .11, .006), (.12, .10, .010), (.16, .14, .004), (.20, .13, .003)], 'plast', .0028); fio([(-.012, -.056, .014), (-.02, -.085, .010), (-.05, -.09, .004), (-.06, -.04, .004), (-.05, .03, .004), (0, .08, .006)], 'plast', .0028); fio([(.10, .0, .008), (.13, -.03, .004), (.17, -.02, .004), (.19, .03, .004)], 'plast', .0024)
 HOJE = dict(mesa_madeira=mesa_madeira, cad_simples=cad_simples, cad_bracos=cad_bracos, cad_cinza=cad_cinza, casaco=casaco, mochila=mochila, lixeira=lixeira, spray=spray, sabonete=sabonete, ventilador=ventilador, extensao=extensao, tomada=tomada, cabos_chao=cabos_chao, note_cinza=note_cinza, note_prata=note_prata, note_chao=note_chao, suporte_note=suporte_note, note_fechado=note_fechado, teclado_preto=teclado_preto,
     mouse_branco=mouse_branco, mouse_preto=mouse_preto, mouse_baixo=mouse_baixo, mousepad=mousepad, papeis=papeis_, suporte_cel=suporte_cel, garrafa_agua=garrafa_agua, garrafa_termica=garrafa_termica, celular=celular, fones=fones, fonte=fonte)
-exec(open('arte3d/reuniao_opcoes.py', encoding='utf8').read()); exec(open('arte3d/reuniao_saida.py', encoding='utf8').read())
+exec(open('arte3d/reuniao_opcoes.py', encoding='utf8').read()); exec(open('arte3d/reuniao_mais.py', encoding='utf8').read()); exec(open('arte3d/reuniao_saida.py', encoding='utf8').read())

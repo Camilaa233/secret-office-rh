@@ -13,8 +13,10 @@ export const mapaDeLuz = (t) => { t.flipY = false; t.channel = 1; t.colorSpace =
 
 // A luz já está nas texturas: o material ignora as lâmpadas em tempo real, e o reflexo é corrigido para as paredes da sala.
 const num = (v) => v.toFixed(3);
-export function assado(m, caixa, inversa) {
+/** luzes (opcional) = { amb, n, p, c } em uniforms: claridade da sala e até oito lâmpadas acesas, somadas à luz calculada. */
+export function assado(m, caixa, inversa, luzes = null) {
   m.onBeforeCompile = (s) => {
+    if (luzes) Object.assign(s.uniforms, { salaAmb: luzes.amb, lampN: luzes.n, lampP: luzes.p, lampC: luzes.c });
     s.uniforms.salaInv = { value: inversa }; // a sala pode estar deslocada, vista pelo vão de outra
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSala; uniform mat4 salaInv;').replace('#include <project_vertex>', '#include <project_vertex>\nvSala = (salaInv * modelMatrix * vec4(transformed, 1.)).xyz;');
     const refl = THREE.ShaderChunk.envmap_physical_pars_fragment.replace('vec4 envMapColor = textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) );', `
@@ -27,10 +29,13 @@ export function assado(m, caixa, inversa) {
         iblIrradiance = vec3(0.);
         #ifdef USE_LIGHTMAP
           radiance *= mix(smoothstep(0., .5, dot(lightMapIrradiance, vec3(.106))), 1., step(.5, metalnessFactor)); // metal não tem luz difusa no mapa
-        #endif`)
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSala; uniform mat4 salaInv;').replace('#include <envmap_physical_pars_fragment>', refl);
+        #endif${luzes ? `
+        irradiance *= salaAmb; radiance *= max(salaAmb, vec3(.22));
+        vec3 nSala = normalize(mat3(salaInv) * inverseTransformDirection(normal, viewMatrix));
+        for (int i = 0; i < 8; i++) { if (i >= lampN) break; vec3 L = lampP[i] - vSala; float d2 = dot(L, L); irradiance += lampC[i] * max(dot(nSala, L * inversesqrt(d2)) * .82 + .18, 0.) / (d2 + .14); }` : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vSala; uniform mat4 salaInv;${luzes ? ' uniform vec3 salaAmb; uniform int lampN; uniform vec3 lampP[8]; uniform vec3 lampC[8];' : ''}`).replace('#include <envmap_physical_pars_fragment>', refl);
   };
-  m.customProgramCacheKey = () => 'sala-v7' + caixa.a + caixa.b;
+  m.customProgramCacheKey = () => 'sala-v7' + (luzes ? 'luzes' : '') + caixa.a + caixa.b;
 }
 function aplicarLuz(raiz, luzDe, caixa, fraco, lixo, janela, ambiente, inversa) {
   const prontos = new Map(), materiais = [];
