@@ -1,3 +1,4 @@
+// Já executado: usa o corredor e as cenas da marca amigo-secreto-v9 (o corredor de hoje não tem mais essas portas). A luz delas ficou em luz-portas-v7.jpg.
 // portas.mjs <pasta assets/v7>: copia as duas portas do fim do corredor (com a luz já assada) para usar no RH, e separa o trenzinho das outras cenas.
 import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { prune, weld, meshopt } from '@gltf-transform/functions'; import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 await MeshoptDecoder.ready; await MeshoptEncoder.ready; const A = process.argv[2], io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });

@@ -12,10 +12,12 @@ const mapaDeLuz = (t) => { t.flipY = false; t.channel = 1; t.colorSpace = THREE.
 
 // A luz já está nas texturas: o material ignora as lâmpadas em tempo real, e o reflexo é corrigido para as paredes da sala.
 const num = (v) => v.toFixed(3);
-function assado(m, caixa) {
+function assado(m, caixa, inversa) {
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSala;').replace('#include <project_vertex>', '#include <project_vertex>\nvSala = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    s.uniforms.salaInv = { value: inversa }; // a sala pode estar deslocada, vista pelo vão de outra
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSala; uniform mat4 salaInv;').replace('#include <project_vertex>', '#include <project_vertex>\nvSala = (salaInv * modelMatrix * vec4(transformed, 1.)).xyz;');
     const refl = THREE.ShaderChunk.envmap_physical_pars_fragment.replace('vec4 envMapColor = textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) );', `
+        reflectVec = mat3(salaInv) * reflectVec;
         vec3 a = (vec3(${caixa.a.map(num)}) - vSala) / reflectVec, b = (vec3(${caixa.b.map(num)}) - vSala) / reflectVec, c = max(a, b);
         vec3 dir = vSala + reflectVec * max(min(min(c.x, c.y), c.z), 0.) - vec3(${caixa.c.map(num)});
         vec4 envMapColor = textureLod(envMap, envMapRotation * normalize(dir), roughnessToMip(roughness));`);
@@ -25,20 +27,20 @@ function assado(m, caixa) {
         #ifdef USE_LIGHTMAP
           radiance *= mix(smoothstep(0., .5, dot(lightMapIrradiance, vec3(.106))), 1., step(.5, metalnessFactor)); // metal não tem luz difusa no mapa
         #endif`)
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSala;').replace('#include <envmap_physical_pars_fragment>', refl);
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSala; uniform mat4 salaInv;').replace('#include <envmap_physical_pars_fragment>', refl);
   };
   m.customProgramCacheKey = () => 'sala-v7' + caixa.a + caixa.b;
 }
-function aplicarLuz(raiz, luzDe, caixa, fraco, lixo, janela) {
+function aplicarLuz(raiz, luzDe, caixa, fraco, lixo, janela, ambiente, inversa) {
   const prontos = new Map(), materiais = [];
   raiz.traverse((o) => {
     if (!o.isMesh) return; lixo.push(o.geometry); const luz = luzDe(o), chave = o.material.uuid + luz.uuid;
     if (!prontos.has(chave)) {
-      const n = o.material.clone(); n.lightMap = luz; n.lightMapIntensity = 2 * Math.PI; n.envMapIntensity = 1; // o mapa guarda metade da luz, para não estourar
+      const n = o.material.clone(); n.lightMap = luz; n.lightMapIntensity = 2 * Math.PI; n.envMap = ambiente; n.envMapIntensity = .75; // o mapa guarda metade da luz, para não estourar
       for (const t of [n.map, n.emissiveMap]) if (t) { t.anisotropy = fraco ? 2 : 8; lixo.push(t); }
       if (n.name === 'Fora') n.emissiveIntensity = janela; // claridade do dia nas janelas
       if (n.name === 'Aletas') { n.metalness = 0; n.emissive.set('#ffefd6'); n.emissiveIntensity = .62; } // grade iluminada pelas lâmpadas
-      assado(n, caixa); n.userData.brilho = n.emissiveIntensity; prontos.set(chave, n); materiais.push(n); lixo.push(n);
+      assado(n, caixa, inversa); n.userData.brilho = n.emissiveIntensity; prontos.set(chave, n); materiais.push(n); lixo.push(n);
     }
     o.material = prontos.get(chave); o.matrixAutoUpdate = false; o.updateMatrix();
   });
@@ -51,30 +53,31 @@ function panorama(palco, reflexo) {
 const descartavel = (lixo) => () => { for (const x of lixo) x.dispose(); };
 
 /** Portas com placa usadas onde o modelo original não tinha porta: [nome da peça, x, y, giro]. */
-async function portasExtras(lista, caixa, fraco, lixo) {
-  const [m, luz] = await Promise.all([modelo('portas-v7.glb'), imagem('luz-corredor-v7.jpg')]); mapaDeLuz(luz); lixo.push(luz);
+async function portasExtras(lista) {
+  const [m, luz] = await Promise.all([modelo('portas-v7.glb'), imagem('luz-portas-v7.jpg')]); mapaDeLuz(luz);
   const g = new THREE.Group();
   for (const [nome, x, y, giro] of lista) { const p = new THREE.Group(); p.add(m.scene.getObjectByName(nome)); p.position.set(x, 0, -y); p.rotation.y = giro; g.add(p); }
-  return { grupo: g, materiais: aplicarLuz(g, () => luz, caixa, fraco, lixo, 1) };
+  return { grupo: g, luz };
 }
 
 /** Sala do RH, com o trenzinho da árvore. */
 export async function carregarRH(palco, aoAndar = () => {}) {
   let n = 0; const total = GRUPOS.length + 4, passo = (p) => p.then((r) => (aoAndar(++n / total), r)), lixo = [];
   const [m, trem, reflexo, extras, ...luzes] = await Promise.all([passo(modelo('escritorio-v7.glb')), passo(modelo('trem-v7.glb')), passo(imagem('reflexo-v7.jpg')),
-    passo(portasExtras([['porta_recepcao', 1.2, -1.6, Math.PI], ['porta_administrativo', 3.3, -1.6, Math.PI]], RH, palco.fraco, lixo)), ...GRUPOS.map((g) => passo(imagem(`luz-${g}-v7.jpg`)))]);
-  const luz = Object.fromEntries(GRUPOS.map((g, i) => [g, mapaDeLuz(luzes[i])])), alvo = panorama(palco, reflexo);
-  const materiais = aplicarLuz(m.scene, (o) => { for (let p = o; p; p = p.parent) { const g = GRUPOS.find((k) => p.name.startsWith('esc_' + k)); if (g) return luz[g]; } return luz.casca; }, RH, palco.fraco, lixo, 6);
-  const grupo = new THREE.Group(); grupo.add(m.scene, extras.grupo);
-  return { grupo, solido: m.scene, trem: trem.scene, ambiente: alvo.texture, materiais: [...materiais, ...extras.materiais], descartar: descartavel([...lixo, ...luzes, alvo]) };
+    passo(portasExtras([['porta_recepcao', 4.7, -.75, -Math.PI / 2]])), ...GRUPOS.map((g) => passo(imagem(`luz-${g}-v7.jpg`)))]);
+  const luz = Object.fromEntries(GRUPOS.map((g, i) => [g, mapaDeLuz(luzes[i])])), alvo = panorama(palco, reflexo), inversa = new THREE.Matrix4(); lixo.push(extras.luz);
+  const materiais = aplicarLuz(m.scene, (o) => { for (let p = o; p; p = p.parent) { const g = GRUPOS.find((k) => p.name.startsWith('esc_' + k)); if (g) return luz[g]; } return luz.casca; }, RH, palco.fraco, lixo, 6, alvo.texture, inversa);
+  materiais.push(...aplicarLuz(extras.grupo, () => extras.luz, RH, palco.fraco, lixo, 1, alvo.texture, inversa));
+  const grupo = new THREE.Group(); grupo.add(m.scene, extras.grupo); grupo.userData.sala = true;
+  return { grupo, solido: m.scene, trem: trem.scene, inversa, materiais, ambiente: alvo.texture, descartar: descartavel([...lixo, ...luzes, alvo]) };
 }
 /** Uma das outras salas: modelo, mapa de luz e reflexo próprios. */
-export async function carregarAmbiente(palco, nome, [, , W, D]) {
+export async function carregarAmbiente(palco, nome, [, , W, D], aoAndar = () => {}) {
+  let feitos = 0; const passo = (p) => p.then((r) => (aoAndar(++feitos / 3), r));
   const lixo = [], caixa = { a: [W, 2.62, 0], b: [0, 0, -D], c: [W / 2, 1.25, -D / 2] };
-  const [m, luz, reflexo, extras] = await Promise.all([modelo(`sala-${nome}-v7.glb`), imagem(`luz-${nome}-v7.jpg`), imagem(`reflexo-${nome}-v7.jpg`),
-    nome === 'administrativo' ? portasExtras([['porta_administrativo', 5.72, D, 0]], caixa, palco.fraco, lixo) : null]);
+  const [m, luz, reflexo] = await Promise.all([passo(modelo(`sala-${nome}-v7.glb`)), passo(imagem(`luz-${nome}-v7.jpg`)), passo(imagem(`reflexo-${nome}-v7.jpg`))]);
   const achado = m.scene.getObjectByName('achado'); achado?.removeFromParent(); // enfeite de uma brincadeira antiga
-  mapaDeLuz(luz); const alvo = panorama(palco, reflexo), materiais = aplicarLuz(m.scene, () => luz, caixa, palco.fraco, lixo, 3.2);
-  const grupo = new THREE.Group(); grupo.add(m.scene); if (extras) grupo.add(extras.grupo);
-  return { grupo, solido: m.scene, ambiente: alvo.texture, materiais: [...materiais, ...(extras?.materiais || [])], descartar: descartavel([...lixo, luz, alvo]) };
+  mapaDeLuz(luz); const alvo = panorama(palco, reflexo), inversa = new THREE.Matrix4(), materiais = aplicarLuz(m.scene, () => luz, caixa, palco.fraco, lixo, 3.2, alvo.texture, inversa);
+  const grupo = new THREE.Group(); grupo.add(m.scene); grupo.userData.sala = true;
+  return { grupo, solido: m.scene, inversa, materiais, ambiente: alvo.texture, descartar: descartavel([...lixo, luz, alvo]) };
 }

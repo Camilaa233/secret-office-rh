@@ -6,7 +6,6 @@ export function darVida(sala) {
   const g = sala.grupo, tinta = new THREE.MeshBasicMaterial({ color: '#3a1e0b' });
   const ponteiro = (comp, larg) => { const p = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(larg, comp, .003), tinta); m.position.y = comp * .4; p.add(m); p.position.copy(P(2.59, 8.169, 2.02)); g.add(p); return p; };
   const hora = ponteiro(.085, .011), minuto = ponteiro(.125, .007);
-  g.add(new THREE.HemisphereLight('#ffffff', '#d9c2a6', 1.6)); const sol = new THREE.DirectionalLight('#fff8ee', 1.7); sol.position.set(3, 4, -1); g.add(sol); // só o trenzinho usa estas lâmpadas
 
   const peca = (n) => { const p = new THREE.Group(), o = sala.trem.getObjectByName(n); p.add(o); g.add(p); return p; }; peca('trem_trilho');
   const trem = [['trem_loco', 0], ['trem_vagao1', .195], ['trem_vagao2', .365]].map(([n, atras]) => ({ o: peca(n), atras }));

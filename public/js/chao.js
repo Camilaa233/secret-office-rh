@@ -14,8 +14,8 @@ function cortar(pol, h, acima) { // recorta um polígono pela altura
   return r;
 }
 
-/** limites = [x0, y0, x1, y1]; inicio = [x, y] de um ponto onde se pode pisar. */
-export function mapearChao(modelo, limites, inicio) {
+/** vaos = retângulos [x0, y0, x1, y1] abertos na parede, por onde se passa. limites = [x0, y0, x1, y1]; inicio = [x, y] de um ponto onde se pode pisar. */
+export function mapearChao(modelo, limites, inicio, vaos = []) {
   const [x0, y0, x1, y1] = limites, nx = Math.ceil((x1 - x0) / CEL), ny = Math.ceil((y1 - y0) / CEL);
   const solido = new Uint8Array(nx * ny), altura = new Float32Array(nx * ny), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const celula = (x, z) => { const i = Math.floor((x - x0) / CEL), j = Math.floor((-z - y0) / CEL); return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i; };
@@ -35,10 +35,11 @@ export function mapearChao(modelo, limites, inicio) {
       for (let k = 1; k + 1 < pol.length; k++) pintar(pol[0], pol[k], pol[k + 1], (c) => { solido[c] = 1; });
     }
   });
+  const vao = (x, y) => vaos.some((v) => x > v[0] && x < v[2] && y > v[1] && y < v[3]), abertura = (i, j) => vao(x0 + (i + .5) * CEL, y0 + (j + .5) * CEL);
   // afasta o corpo dos obstáculos e das paredes
   const livre = new Uint8Array(nx * ny), R = Math.ceil(RAIO / CEL), disco = [];
   for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) if (Math.hypot(i, j) * CEL <= RAIO) disco.push([i, j]);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) livre[j * nx + i] = disco.every(([a, b]) => { const x = i + a, y = j + b; return x >= 0 && y >= 0 && x < nx && y < ny && !solido[y * nx + x]; }) ? 1 : 0;
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) livre[j * nx + i] = disco.every(([a, b]) => { const x = i + a, y = j + b; return abertura(x, y) || (x >= 0 && y >= 0 && x < nx && y < ny && !solido[y * nx + x]); }) ? 1 : 0;
   // só vale o que está ligado ao ponto de entrada (nada de aparecer atrás de um armário)
   const centro = (k) => [x0 + (k % nx + 0.5) * CEL, y0 + (Math.floor(k / nx) + 0.5) * CEL];
   const proxima = (x, y, mapa) => { let m = -1, d = Infinity; for (let k = 0; k < mapa.length; k++) if (mapa[k]) { const c = centro(k), e = (c[0] - x) ** 2 + (c[1] - y) ** 2; if (e < d) { d = e; m = k; } } return m; };
