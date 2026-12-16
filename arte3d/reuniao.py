@@ -6,7 +6,7 @@ A_ = sys.argv[sys.argv.index('--') + 1:]; PASTA, PARTE, FAZER = A_[:3]; SO = A_[
 sys.argv = sys.argv[:sys.argv.index('--') + 1] + [PASTA, 'nenhuma', 'ver']
 F_ = open('arte3d/salas.py', encoding='utf8').read(); exec(compile(F_[:F_.index("exec(open('arte3d/salas_planta.py'")], 'salas', 'exec'))
 sys.path.insert(0, 'arte3d'); from abnt import teclado as abnt
-rad = math.radians; V3 = Vector; LARG, FUNDO = 2.8, 2.9
+rad = math.radians; V3 = Vector; LARG, FUNDO = 2.6, 2.7; PORTA_Y = .50
 for k, c, r, me, t, e_ in (('paredeR', '#f4f2ee', .92, 0, 0, 0), ('tetoR', '#f3f1ed', .95, 0, 0, 0), ('pinho', '#ffffff', .42, 0, 'pinho.jpg', 0), ('pinhoT', '#ffffff', .5, 0, 'pinho_topo.jpg', 0), ('nogueira', '#ffffff', .34, 0, 'nogueira.jpg', 0), ('carvalho', '#ffffff', .45, 0, 'carvalho.jpg', 0), ('ferro', '#54302a', .5, .1, 0, 0),
     ('vinil', '#1b1c1f', .36, 0, 0, 0), ('estofado', '#1f2023', .92, 0, 0, 0), ('estofadoC', '#4b4d52', .95, 0, 0, 0), ('couro', '#7a4325', .38, 0, 0, 0), ('malha', '#26282c', .8, 0, 0, 0), ('concha', '#f2efe9', .36, 0, 0, 0), ('gamer', '#b3262b', .42, 0, 0, 0), ('plast', '#1a1b1d', .5, 0, 0, 0), ('plastG', '#3d4046', .5, 0, 0, 0), ('brilho', '#101113', .12, 0, 0, 0),
     ('grafite', '#55585e', .38, .35, 0, 0), ('prata', '#a9acb1', .34, .5, 0, 0), ('carvao', '#33363b', .40, .3, 0, 0), ('teclas', '#ffffff', .55, 0, 'teclas.jpg', 0), ('teclasN', '#ffffff', .55, 0, 'teclas_note.jpg', 0), ('mousepad', '#ffffff', .9, 0, 'mousepad.jpg', 0), ('adesivo', '#ffffff', .25, 0, 'adesivo.jpg', 0), ('rotulo', '#ffffff', .35, 0, 'rotulo.jpg', 0), ('folhaP', '#ffffff', .9, 0, 'folha.jpg', 0), ('livros', '#ffffff', .7, 0, 'livros.jpg', 0), ('tapeteR', '#ffffff', .98, 0, 'tapete.jpg', 0),
@@ -51,7 +51,7 @@ def novelo(x, y, z, r, voltas, m, e=.0032, sem=1, ac=.6):  # cabo enrolado
 
 # ---------- casca ----------
 def casca():
-    global LX, LY, CASCA; LX, LY = LARG, FUNDO; W, D = LARG, FUNDO; CASCA = {}; lx, ly, lw = 1.45, 1.35, .60
+    global LX, LY, CASCA; LX, LY = LARG, FUNDO; W, D = LARG, FUNDO; CASCA = {}; lx, ly, lw = 1.35, 1.25, .60
     def parte(k): CASCA[k] = G['moveis'][parte.i:]; parte.i = marca()
     parte.i = marca(); add(p.obj('Piso', [(0, 0, 0), (W, 0, 0), (W, D, 0), (0, D, 0)], [(0, 1, 2, 3)], M['piso'], [((a * .707 - b_ * .707) / 3.5, (a * .707 + b_ * .707) / 2.0) for a, b_ in ((0, 0), (W, 0), (W, D), (0, D))], liso=False)); parte('piso')
     gx, gy = [0, lx - lw / 2, lx + lw / 2, W], [0, ly - lw / 2, ly + lw / 2, D]; o = add(p.obj('Teto', [(x, y, ALT) for x in gx for y in gy], [(i * 4 + k, i * 4 + k + 1, i * 4 + k + 5, i * 4 + k + 4) for i in range(3) for k in range(3) if (i, k) != (1, 1)], M['tetoR'], liso=False))
@@ -59,12 +59,12 @@ def casca():
     for s in (-1, 1): cx(lx + s * (lw / 2 + .006), ly, ALT - .008, .028, lw + .04, .03, 'brancoP', .003); cx(lx, ly + s * (lw / 2 + .006), ALT - .008, lw + .04, .028, .03, 'brancoP', .003)
     plano([(lx - lw / 2, ly + lw / 2, ALT + .006), (lx + lw / 2, ly + lw / 2, ALT + .006), (lx + lw / 2, ly - lw / 2, ALT + .006), (lx - lw / 2, ly - lw / 2, ALT + .006)], 'painelLed')
     disco(.10, D - .12, ALT - .0015, .038, .0012, 'plast'); fio([(.085, D - .13, ALT), (.10, D - .12, ALT - .022), (.125, D - .125, ALT)], 'cabo', .003); parte('teto')  # furo com os cabos à mostra
-    for nome, a, c, vao in (('i', (0, 0), (W, 0), ((W - 1.09, W - .27, 0, 2.10),)), ('d', (W, 0), (W, D), ()), ('f', (W, D), (0, D), ()), ('e', (0, D), (0, 0), ())):
+    for nome, a, c, vao in (('i', (0, 0), (W, 0), ()), ('d', (W, 0), (W, D), ((PORTA_Y - .41, PORTA_Y + .41, 0, 2.10),)), ('f', (W, D), (0, D), ()), ('e', (0, D), (0, 0), ())):
         parede(a, c, 'paredeR', vao); a, c = np.array(a, float), np.array(c, float); C = np.linalg.norm(c - a); u = (c - a) / C; n = np.array([-u[1], u[0]]); x = 0
         for v in [*vao, (C, C)]:
             if v[0] - x > .02: q = a + u * (x + v[0]) / 2 + n * .007; cx(q[0], q[1], 0, *((v[0] - x, .014) if abs(u[0]) > .5 else (.014, v[0] - x)), .075, 'rodape', .004)
             x = v[1]
-        if nome == 'i': porta(W - .68, .005, 180, None, False)
+        if nome == 'd': porta(W - .005, PORTA_Y, -90, None, False, lado=-1)  # no canto, maçaneta para o lado da cadeira com o casaco
         if nome == 'e':  # friso do forro e tampa redonda
             cx(.008, D / 2, ALT - .03, .016, D, .03, 'tetoR', .004); disco(0, D - .24, 1.80, .048, .007, 'brancoP', 'x', 36); [disco(.006, D - .24 + s * .030, 1.80, .0035, .002, 'plast', 'x', 10) for s in (-1, 1)]
         if nome == 'f':  # espera amarela do ar-condicionado, com os anéis do conduíte

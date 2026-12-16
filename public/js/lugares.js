@@ -12,7 +12,7 @@ export const LUGARES = {
   corredor: { nome: 'Corredor', limites: [0, 0, 3.2, 7.6], inicio: [1.62, .6, 0], portas: [['administrativo', 1.55, 7.6, 'f', 1.7], ['copa', 3.2, 3.3, 'd', 1.2], ['reservada', 0, 1.35, 'e'], ['treinamento', 3.2, 1.35, 'd'], ['reuniao', 3.2, 5.9, 'd']] },
   copa: { nome: 'Copa', limites: [0, 0, 2.9, 5.4], inicio: [1, .7, 10], portas: [['corredor', 1, 0, 'i', 1.2]] },
   treinamento: { nome: 'Sala de Treinamento', limites: [0, 0, 6.6, 8.2], inicio: [5.6, .8, -18], portas: [['corredor', 6.6, 1.2, 'd']] },
-  reuniao: { nome: 'Sala de reunião', limites: [0, 0, 2.8, 2.9], inicio: [2.12, .55, -40], portas: [['corredor', 2.12, 0, 'i', 0, '', -40]] },
+  reuniao: { nome: 'Sala de reunião', limites: [0, 0, 2.6, 2.7], inicio: [1.95, .5, -22], portas: [['corredor', 2.6, .5, 'd', 0, '', -22]] },
   reservada: { nome: 'Sala reservada', limites: [0, 0, 3.8, 4.6], inicio: [2.6, .6, -8], portas: [['corredor', 3.8, 1.0, 'd']] },
 };
 export const DENTRO = { e: [1, 0], d: [-1, 0], f: [0, -1], i: [0, 1] }; // direção que entra na sala a partir de cada parede

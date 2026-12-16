@@ -85,13 +85,15 @@ export const HOJE = new Set(['mesa_madeira', 'cad_simples', 'cad_bracos', 'cad_c
 
 export const PAREDES = ['#f4f2ee', '#e7d9c3', '#cfd8d2', '#b9c8d4', '#d9b49a', '#e08a4a', '#5f7467', '#3f4a57'];
 
+export const PORTA = { lado: 'd', x: .50, meia: .50, alto: 2.18 }; // onde fica a porta: nada se pendura em cima dela
+
 // ---------- arrumações prontas ----------
 // [peça, x, y, giro em graus, em cima de (número da linha) , parede]. Em cima de outra, x/y/giro são medidos a partir dela.
 export const ARRUMACOES = {
   hoje: { nome: 'Como é hoje', parede: PAREDES[0], itens: [
-    ['mesa_madeira', 1.36, 2.405, 0], ['cad_cinza', .56, 2.40, 92], ['cad_simples', 1.17, 1.62, 158], ['cad_bracos', 2.14, 2.22, -62], ['casaco', 0, 0, 0, 3], ['mochila', 2.50, 2.62, -25], ['lixeira', .98, .20, 0], ['note_chao', .01, -.01, 180, 6], ['ventilador', .42, .62, 40], ['extensao', .44, .58, 20], ['spray', .10, .28, 0], ['sabonete', .10, .40, 60], ['tomada', 1.35, 0, 0, null, 'e'], ['cabos_chao', 1.62, 2.72, 20],
+    ['mesa_madeira', 1.26, 2.205, 0], ['cad_cinza', .48, 2.20, 92], ['cad_simples', 1.07, 1.42, 158], ['cad_bracos', 2.00, 2.02, -62], ['casaco', 0, 0, 0, 3], ['mochila', 2.31, 2.42, -25], ['lixeira', .98, .20, 0], ['note_chao', .01, -.01, 180, 6], ['ventilador', .42, .62, 40], ['extensao', .44, .58, 20], ['spray', .10, .28, 0], ['sabonete', .10, .40, 60], ['tomada', 1.25, 0, 0, null, 'e'], ['cabos_chao', 1.52, 2.52, 20],
     ['suporte_note', .175, .12, 94, 0], ['note_cinza', 0, .01, 0, 14], ['note_prata', -.235, .20, -84, 0], ['teclado_preto', .345, -.03, 84, 0], ['mousepad', .34, .345, 90, 0], ['mouse_baixo', 0, 0, 5, 18], ['mousepad', -.345, -.06, -90, 0], ['mouse_branco', .01, -.005, 10, 20], ['papeis', -.17, -.22, -60, 0], ['note_fechado', -.02, -.29, 14, 0], ['suporte_cel', .04, .0, -4, 23], ['garrafa_agua', .13, -.115, -28, 0], ['celular', .265, -.30, 60, 0], ['mouse_preto', .20, -.41, 20, 0], ['fones', -.09, 0, 20, 0], ['fonte', -.03, -.05, 60, 0], ['garrafa_termica', 0, .42, 40, 0]] },
   sonho: { nome: 'Sala renovada', parede: PAREDES[0], itens: [
-    ['mesa_regulavel', 1.30, 2.44, 0], ['cad_ergo', 1.30, 1.70, 180], ['monitor24', -.30, .12, 0, 0], ['note_cinza', 0, .01, 0, 8], ['teclado_branco', -.30, -.15, 0, 0], ['mousepad', .02, -.18, 0, 0], ['mouse_baixo', 0, 0, 0, 5], ['caneca', -.56, -.12, 20, 0], ['suporte_note', .38, .08, -12, 0], ['ar_split', 1.50, 0, 0, null, 'f'], ['planta_piso', 2.48, 2.56, 30], ['cad_concha', .48, 1.10, 110], ['tapete', 1.30, 1.45, 0], ['quadro_trigo', .95, 0, 0, null, 'e'], ['quadro_cafe', 1.75, 0, 0, null, 'e'], ['gaveteiro', .30, 2.55, 90], ['planta_mesa', 0, 0, 20, 15], ['lousa', 1.60, 0, 0, null, 'd'], ['headset', .56, -.18, -20, 0]] },
+    ['mesa_regulavel', 1.26, 2.33, 0], ['cad_ergo', 1.26, 1.60, 180], ['monitor24', -.30, .12, 0, 0], ['note_cinza', 0, .01, 0, 8], ['teclado_branco', -.30, -.15, 0, 0], ['mousepad', .02, -.18, 0, 0], ['mouse_baixo', 0, 0, 0, 5], ['caneca', -.56, -.12, 20, 0], ['suporte_note', .38, .08, -12, 0], ['ar_split', 1.40, 0, 0, null, 'f'], ['planta_piso', 2.28, 2.38, 30], ['cad_concha', .48, 1.10, 110], ['tapete', 1.22, 1.35, 0], ['quadro_trigo', .85, 0, 0, null, 'e'], ['quadro_cafe', 1.60, 0, 0, null, 'e'], ['gaveteiro', .30, 2.38, 90], ['planta_mesa', 0, 0, 20, 15], ['lousa', 1.75, 0, 0, null, 'd'], ['headset', .56, -.18, -20, 0]] },
   vazia: { nome: 'Sala vazia', parede: PAREDES[0], itens: [] },
 };

@@ -47,12 +47,12 @@ def coroa(x, z, r=.17, y=-.075):  # guirlanda redonda de porta, com laço
     c = np.array([x, y - .035, z + r * .98])
     for s in (1, -1): add(p.tubo('l', p.curva([c, c + [s * .045, -.01, .04], c + [s * .085, 0, .012], c + [s * .05, -.008, -.018], c], 14), .013, M['fitaV'], 6, achat=.4, cima=np.tile([0, -1, 0], (14, 1)))); add(p.tubo('l', p.curva([c, c + [s * .02, -.005, -.06], c + [s * .045, 0, -.13]], 8), .012, M['fitaV'], 6, achat=.3, cima=np.tile([0, -1, 0], (8, 1))))
     bola(x, y - .042, z + r * .98, .015, 'fitaV')
-def porta(x, y, ang, k=None, natal=True, w=.82):  # porta branca com batente, puxador, dobradiças, placa laranja e guirlanda
+def porta(x, y, ang, k=None, natal=True, w=.82, lado=1):  # porta branca com batente, puxador, dobradiças, placa laranja e guirlanda
     def f():
-        for s in (-1, 1): cx(s * (w / 2 + .03), -.02, 0, .06, .07, 2.12, 'porta', .005)
-        cx(0, -.02, 2.10, w + .12, .07, .06, 'porta', .005); cx(0, -.012, .008, w, .04, 2.09, 'porta', .003); X = w / 2 - .07
-        o = cil(0, 0, 0, .026, .012, 'inox', 20); o.rotation_euler = (math.radians(90), 0, 0); o.location = (X, -.032, 1.02); tb([(X, -.034, 1.02), (X, -.075, 1.02), (X - .03, -.082, 1.02), (X - .12, -.082, 1.02)], .009, 'inox', 8, 14); o = cil(0, 0, 0, .022, .010, 'inox', 20); o.rotation_euler = (math.radians(90), 0, 0); o.location = (X, -.032, .93)
-        for z in (.25, 1.05, 1.85): cx(-w / 2 + .004, -.036, z, .022, .012, .09, 'cromo', .002)
+        for s in (-1, 1): cx(s * (w / 2 + .03), -.02, 0, .06, .07, 2.10, 'porta', .005)
+        cx(0, -.02, 2.10, w + .12, .07, .06, 'porta', .005); cx(0, -.012, .008, w, .04, 2.09, 'porta', .003); X = lado * (w / 2 - .07)
+        o = cil(0, 0, 0, .026, .012, 'inox', 20); o.rotation_euler = (math.radians(90), 0, 0); o.location = (X, -.032, 1.02); tb([(X, -.034, 1.02), (X, -.075, 1.02), (X - lado * .03, -.082, 1.02), (X - lado * .12, -.082, 1.02)], .009, 'inox', 8, 14); o = cil(0, 0, 0, .022, .010, 'inox', 20); o.rotation_euler = (math.radians(90), 0, 0); o.location = (X, -.032, .93)
+        for z in (.25, 1.05, 1.85): cx(lado * (-w / 2 + .004), -.036, z, .022, .012, .09, 'cromo', .002)
         if k is not None: placa(0, 1.46, k, .40, -.0335)
         if natal: coroa(0, 1.80, .13, -.06)
     na(x, y, ang, f)

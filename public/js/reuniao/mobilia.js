@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { modelo, imagem, mapaDeLuz, assado } from '../v7/sala.js';
 import { PASTA, REV } from '../v7/config.js';
-import { PECAS, HOJE, ARRUMACOES, PAREDES } from './catalogo.js';
+import { PECAS, HOJE, ARRUMACOES, PAREDES, PORTA } from './catalogo.js';
 
 const graus = Math.PI / 180, CHAVE = 'sala-reuniao-v1', limitar = THREE.MathUtils.clamp;
 export const GIRO_PAREDE = { f: 0, e: 90, d: -90, i: 180 };
@@ -26,21 +26,23 @@ function recortar(pol, [x0, y0, x1, y1]) { // contorno (pode ter reentrâncias) 
 
 // ---------- estado ----------
 export function daArrumacao(nome) {
-  const A = ARRUMACOES[nome]; return { parede: A.parede, itens: A.itens.map(([p, x, y, g, em, lado], i) => ({ id: i + 1, p, x, y, g, ...(em != null && { em: em + 1 }), ...(lado && { lado, z: PECAS[p].z }), ...(p === 'ventilador' && { on: true }) })) };
+  const A = ARRUMACOES[nome]; return { v: 2, parede: A.parede, itens: A.itens.map(([p, x, y, g, em, lado], i) => ({ id: i + 1, p, x, y, g, ...(em != null && { em: em + 1 }), ...(lado && { lado, z: PECAS[p].z }), ...(p === 'ventilador' && { on: true }) })) };
 }
-function guardado() { // só aceita o que faz sentido
+function guardado(W, D) { // só aceita o que faz sentido
   try {
     const e = JSON.parse(localStorage.getItem(CHAVE)); if (!e || !Array.isArray(e.itens)) return null; const num = (v, p = 0) => (Number.isFinite(v) ? v : p), ids = new Set(), itens = [];
     for (const i of e.itens.slice(0, 150)) { if (!Object.hasOwn(PECAS, i.p) || !Number.isInteger(i.id) || ids.has(i.id)) continue; ids.add(i.id); itens.push({ id: i.id, p: i.p, x: num(i.x), y: num(i.y), g: num(i.g), ...(i.em && { em: i.em }), ...(GIRO_PAREDE[i.lado] !== undefined && { lado: i.lado, z: num(i.z, 1) }), ...(/^#[0-9a-f]{6}$/.test(i.cor) && { cor: i.cor }), ...(i.on && { on: true }) }); }
     const soltos = new Set(itens.filter((i) => !i.em).map((i) => i.id)); for (let n = 0, ant = -1; n < 9 && soltos.size !== ant; n++) { ant = soltos.size; for (const i of itens) if (soltos.has(i.em)) soltos.add(i.id); } // sem ninguém pendurado em quem não existe
-    return { parede: /^#[0-9a-f]{6}$/.test(e.parede) ? e.parede : PAREDES[0], itens: itens.filter((i) => soltos.has(i.id) && (PECAS[i.p].onde !== 'parede' || i.lado)) };
+    if (e.v !== 2) for (const i of itens) if (!i.em) { const L = 'ed'.includes(i.lado || '-') ? D / 2.9 : W / 2.8; i.x *= L; i.y *= D / 2.9; } // a sala encolheu: aproxima a arrumação antiga
+    return { v: 2, parede: /^#[0-9a-f]{6}$/.test(e.parede) ? e.parede : PAREDES[0], itens: itens.filter((i) => soltos.has(i.id) && (PECAS[i.p].onde !== 'parede' || i.lado)) };
   } catch { return null; }
 }
 
 /** Monta a mobília dentro da sala s (já com luz e reflexo). */
 export async function carregarMobilia(palco, s, caixa, [, , W, D], aoAndar = () => {}) {
   const pacotes = {}, lixo = [], mats = new Map(), inst = new Map(), grupo = new THREE.Group(), chao = [[0, 0], [W, 0], [W, D], [0, D]], ALT = 2.62; grupo.name = 'mobilia'; s.grupo.add(grupo);
-  let estado = guardado() || daArrumacao('hoje');
+  for (const m of s.materiais) if (m.lightMap) m.lightMapIntensity *= .84; // sala pequena de paredes brancas: segura o estouro de luz
+  let estado = guardado(W, D) || daArrumacao('hoje');
 
   // --- arquivos ---
   const pegar = (nome) => (pacotes[nome] ??= (async () => {
@@ -95,6 +97,7 @@ export async function carregarMobilia(palco, s, caixa, [, , W, D], aoAndar = () 
 
   for (const nome of precisa(estado)) { try { await ter(nome); } catch (e) { if (nome === 'hoje') throw e; estado = daArrumacao('hoje'); await ter('hoje'); break; } aoAndar(1); }
   redesenhar();
+  setTimeout(() => { for (const i of inst.values()) if (!i.dado.em && !PECAS[i.dado.p].preso) { api.conter(i.dado); encaixar(i); sombrear(i); } }); // arrumações guardadas com a sala de antes: tudo dentro das paredes e nada sobre a porta
 
   const filhos = (id) => estado.itens.filter((d) => d.em === id), familia = (id) => [id, ...filhos(id).flatMap((d) => familia(d.id))];
   const api = {
@@ -108,7 +111,10 @@ export async function carregarMobilia(palco, s, caixa, [, , W, D], aoAndar = () 
     /** Mantém a peça dentro da sala, da parede ou da superfície. */
     conter(d) {
       const f = api.pegada(d), cabe = (v, a, b) => (a > b ? (a + b) / 2 : limitar(v, a, b));
-      if (d.lado) { const m = f.lx / 2 + .02; d.x = cabe(d.x, m, ('fi'.includes(d.lado) ? W : D) - m); if (!PECAS[d.p].preso) d.z = cabe(d.z, .05 - f.baixo, ALT - .03 - f.alto); } else if (d.em) { if (PECAS[d.p].onde === 'cadeira') { d.x = d.y = d.g = 0; return; } const pol = topoDe(inst.get(d.em))[1]; if (!dentro(pol, d.x, d.y)) [d.x, d.y] = maisPerto(pol, d.x, d.y); } else { d.x = cabe(d.x, .02 - f.x0, W - .02 - f.x1); d.y = cabe(d.y, .02 - f.y0, D - .02 - f.y1); }
+      if (d.lado) { const m = f.lx / 2 + .02; d.x = cabe(d.x, m, ('fi'.includes(d.lado) ? W : D) - m); if (!PECAS[d.p].preso) d.z = cabe(d.z, .05 - f.baixo, ALT - .03 - f.alto);
+        if (d.lado === PORTA.lado && d.z + f.baixo < PORTA.alto && Math.abs(d.x - PORTA.x) < PORTA.meia + f.lx / 2) { // não cobre a porta: vai para o lado que couber, ou para cima dela
+          const folga = PORTA.meia + f.lx / 2, antes = PORTA.x - folga, depois = PORTA.x + folga, cabeA = antes >= m, cabeD = depois <= D - m; if (cabeA && (d.x <= PORTA.x || !cabeD)) d.x = antes; else if (cabeD) d.x = depois; else if (PORTA.alto + f.alto - f.baixo < ALT) d.z = PORTA.alto - f.baixo; else { d.lado = 'i'; d.x = cabe(d.x, m, W - m); }
+        } } else if (d.em) { if (PECAS[d.p].onde === 'cadeira') { d.x = d.y = d.g = 0; return; } const pol = topoDe(inst.get(d.em))[1]; if (!dentro(pol, d.x, d.y)) [d.x, d.y] = maisPerto(pol, d.x, d.y); } else { d.x = cabe(d.x, .02 - f.x0, W - .02 - f.x1); d.y = cabe(d.y, .02 - f.y0, D - .02 - f.y1); }
     },
     viver(dt, calmo) { for (const i of inst.values()) if (i.pas) { i.vel += ((i.dado.on ? 1 : 0) - i.vel) * Math.min(1, dt * .9); if (i.vel > .004 && !calmo) i.pas.rotation.z -= dt * 17 * i.vel; } },
     descartar() { for (const i of inst.values()) i.sombra?.geometry.dispose(); for (const x of lixo) x.dispose(); },
