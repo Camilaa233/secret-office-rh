@@ -83,7 +83,10 @@ export const PECAS = {
 };
 export const HOJE = new Set(['mesa_madeira', 'cad_simples', 'cad_bracos', 'cad_cinza', 'casaco', 'mochila', 'lixeira', 'spray', 'sabonete', 'ventilador', 'extensao', 'tomada', 'cabos_chao', 'note_cinza', 'note_prata', 'note_chao', 'suporte_note', 'note_fechado', 'teclado_preto', 'mouse_branco', 'mouse_preto', 'mouse_baixo', 'mousepad', 'papeis', 'suporte_cel', 'garrafa_agua', 'garrafa_termica', 'celular', 'fones', 'fonte']); // estão no arquivo carregado com a sala
 
-export const PAREDES = ['#f4f2ee', '#e7d9c3', '#cfd8d2', '#b9c8d4', '#d9b49a', '#e08a4a', '#5f7467', '#3f4a57'];
+// cores de parede, da clara para a forte em cada família; a primeira é a da sala de verdade
+export const PAREDES = ['#f4f2ee', '#ffffff', '#f5ebdd', '#e7d9c3', '#cdb796', '#b08d63', '#f6e3b4', '#f0c65a', '#f3cfb3', '#d9b49a', '#f07d32', '#b5542a', '#f0d0cd', '#d98c86', '#a8323a', '#643719', '#dfe8dc', '#cfd8d2', '#8fae94', '#5f7467', '#2e5b46', '#dbe6ee', '#b9c8d4', '#6f93b3', '#274063', '#ddd3e6', '#8a6fa3', '#d5d6d8', '#8d9196', '#3f4a57', '#2a2c30'];
+export const LADOS = [['f', 'Da mesa'], ['d', 'Da porta'], ['e', 'Da tomada'], ['i', 'Do ventilador']];
+export const todasIguais = (p) => Object.fromEntries(LADOS.map(([l]) => [l, { ...p }]));
 
 export const PORTA = { lado: 'd', x: .50, meia: .50, alto: 2.18 }; // onde fica a porta: nada se pendura em cima dela
 

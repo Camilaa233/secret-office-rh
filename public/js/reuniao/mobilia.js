@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { modelo, imagem, mapaDeLuz, assado } from '../v7/sala.js';
 import { PASTA, REV } from '../v7/config.js';
-import { PECAS, HOJE, ARRUMACOES, PAREDES, PORTA } from './catalogo.js';
+import { PECAS, HOJE, ARRUMACOES, PAREDES, PORTA, LADOS, todasIguais } from './catalogo.js';
+import { PAPEIS, TINTAS, carregarMarca, papelDeParede } from './papel.js';
 
 const graus = Math.PI / 180, CHAVE = 'sala-reuniao-v1', limitar = THREE.MathUtils.clamp;
 export const GIRO_PAREDE = { f: 0, e: 90, d: -90, i: 180 };
@@ -26,7 +27,7 @@ function recortar(pol, [x0, y0, x1, y1]) { // contorno (pode ter reentrâncias) 
 
 // ---------- estado ----------
 export function daArrumacao(nome) {
-  const A = ARRUMACOES[nome]; return { v: 2, parede: A.parede, itens: A.itens.map(([p, x, y, g, em, lado], i) => ({ id: i + 1, p, x, y, g, ...(em != null && { em: em + 1 }), ...(lado && { lado, z: PECAS[p].z }), ...(p === 'ventilador' && { on: true }) })) };
+  const A = ARRUMACOES[nome]; return { v: 2, paredes: todasIguais({ cor: A.parede }), itens: A.itens.map(([p, x, y, g, em, lado], i) => ({ id: i + 1, p, x, y, g, ...(em != null && { em: em + 1 }), ...(lado && { lado, z: PECAS[p].z }), ...(p === 'ventilador' && { on: true }) })) };
 }
 function guardado(W, D) { // só aceita o que faz sentido
   try {
@@ -34,7 +35,8 @@ function guardado(W, D) { // só aceita o que faz sentido
     for (const i of e.itens.slice(0, 150)) { if (!Object.hasOwn(PECAS, i.p) || !Number.isInteger(i.id) || ids.has(i.id)) continue; ids.add(i.id); itens.push({ id: i.id, p: i.p, x: num(i.x), y: num(i.y), g: num(i.g), ...(i.em && { em: i.em }), ...(GIRO_PAREDE[i.lado] !== undefined && { lado: i.lado, z: num(i.z, 1) }), ...(/^#[0-9a-f]{6}$/.test(i.cor) && { cor: i.cor }), ...(i.on && { on: true }) }); }
     const soltos = new Set(itens.filter((i) => !i.em).map((i) => i.id)); for (let n = 0, ant = -1; n < 9 && soltos.size !== ant; n++) { ant = soltos.size; for (const i of itens) if (soltos.has(i.em)) soltos.add(i.id); } // sem ninguém pendurado em quem não existe
     if (e.v !== 2) for (const i of itens) if (!i.em) { const L = 'ed'.includes(i.lado || '-') ? D / 2.9 : W / 2.8; i.x *= L; i.y *= D / 2.9; } // a sala encolheu: aproxima a arrumação antiga
-    return { v: 2, parede: /^#[0-9a-f]{6}$/.test(e.parede) ? e.parede : PAREDES[0], itens: itens.filter((i) => soltos.has(i.id) && (PECAS[i.p].onde !== 'parede' || i.lado)) };
+    const hex = (c) => /^#[0-9a-f]{6}$/.test(c), parede = (p) => ({ cor: hex(p?.cor) ? p.cor : hex(e.parede) ? e.parede : PAREDES[0], ...(p?.papel && PAPEIS.some(([k]) => k === p.papel) && { papel: p.papel }), ...((hex(p?.tinta) || TINTAS.some(([k]) => k === p?.tinta)) && { tinta: p.tinta }) }); // e.parede: de quando havia uma cor só
+    return { v: 2, paredes: Object.fromEntries(LADOS.map(([l]) => [l, parede(e.paredes?.[l])])), itens: itens.filter((i) => soltos.has(i.id) && (PECAS[i.p].onde !== 'parede' || i.lado)) };
   } catch { return null; }
 }
 
@@ -87,7 +89,21 @@ export async function carregarMobilia(palco, s, caixa, [, , W, D], aoAndar = () 
     i.sombra = new THREE.Mesh(g, pac.decal); i.sombra.material.side = THREE.DoubleSide; i.sombra.renderOrder = mae ? 2 : 1; i.sombra.raycast = () => {}; i.raiz.add(i.sombra);
   }
   function tirar(i) { i.sombra?.geometry.dispose(); i.raiz.removeFromParent(); inst.delete(i.dado.id); }
-  function pintarParede() { for (const m of s.materiais) if (m.name === 'ParedeR') m.color.set(estado.parede); }
+  // --- paredes: cada uma com a sua tinta ou papel ---
+  const paredes = {}, compr = (l) => ('fi'.includes(l) ? W : D); s.grupo.updateMatrixWorld(true); const paraSala = s.grupo.matrixWorld.clone().invert();
+  s.grupo.traverse((o) => {
+    if (!o.isMesh || o.material.name !== 'ParedeR') return; let l = null; for (let q = o; q && !l; q = q.parent) l = /^casca_([fedi])$/.exec(q.name)?.[1]; if (!l) return;
+    if (!paredes[l]) { const n = o.material.clone(); assado(n, caixa, s.inversa); lixo.push(n); paredes[l] = { m: n, chave: '' }; } o.material = paredes[l].m;
+    const M = paraSala.clone().multiply(o.matrixWorld), P = o.geometry.attributes.position, uv = new Float32Array(P.count * 2), v = new THREE.Vector3(); // coordenadas em metros, da esquerda para a direita de quem olha a parede
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); uv[2 * i] = { f: v.x, i: W - v.x, e: -v.z, d: D + v.z }[l]; uv[2 * i + 1] = v.y; } o.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  });
+  function pintarParede() {
+    for (const [l, w] of Object.entries(paredes)) {
+      const p = estado.paredes[l], chave = JSON.stringify(p); if (w.chave === chave) continue; w.chave = chave;
+      const vestir = (t) => { const tinha = !!w.m.map; w.m.map?.dispose(); w.m.map = t; w.m.color.set(t ? '#ffffff' : p.cor); if (tinha !== !!t) w.m.needsUpdate = true; }; if (!p.papel) { vestir(null); continue; }
+      carregarMarca().then(() => { if (w.chave === chave) vestir(papelDeParede(p, compr(l), ALT, l === PORTA.lado ? (D - PORTA.x - PORTA.meia) / 2 / D : .5, palco.fraco)); }, () => { w.chave = ''; vestir(null); });
+    }
+  }
   /** Deixa a sala igual ao estado. */
   function redesenhar() {
     const vivos = new Map(estado.itens.map((d) => [d.id, d])); for (const i of [...inst.values()]) if (vivos.get(i.dado.id)?.p !== i.dado.p) { for (const f of [...i.raiz.children]) if (f.userData.item) grupo.add(f); tirar(i); }
@@ -101,7 +117,7 @@ export async function carregarMobilia(palco, s, caixa, [, , W, D], aoAndar = () 
 
   const filhos = (id) => estado.itens.filter((d) => d.em === id), familia = (id) => [id, ...filhos(id).flatMap((d) => familia(d.id))];
   const api = {
-    grupo, inst, W, D, ALT, chao, filhos, familia, ter, encaixar, sombrear, redesenhar, girar,
+    grupo, inst, W, D, ALT, chao, filhos, familia, ter, paredes, pintarParede, encaixar, sombrear, redesenhar, girar,
     get estado() { return estado; }, item: (id) => estado.itens.find((d) => d.id === id), topoDe,
     async trocarEstado(e) { for (const n of precisa(e)) await ter(n); estado = e; redesenhar(); },
     salvar() { try { localStorage.setItem(CHAVE, JSON.stringify(estado)); return true; } catch { return false; } },
@@ -117,7 +133,7 @@ export async function carregarMobilia(palco, s, caixa, [, , W, D], aoAndar = () 
         } } else if (d.em) { if (PECAS[d.p].onde === 'cadeira') { d.x = d.y = d.g = 0; return; } const pol = topoDe(inst.get(d.em))[1]; if (!dentro(pol, d.x, d.y)) [d.x, d.y] = maisPerto(pol, d.x, d.y); } else { d.x = cabe(d.x, .02 - f.x0, W - .02 - f.x1); d.y = cabe(d.y, .02 - f.y0, D - .02 - f.y1); }
     },
     viver(dt, calmo) { for (const i of inst.values()) if (i.pas) { i.vel += ((i.dado.on ? 1 : 0) - i.vel) * Math.min(1, dt * .9); if (i.vel > .004 && !calmo) i.pas.rotation.z -= dt * 17 * i.vel; } },
-    descartar() { for (const i of inst.values()) i.sombra?.geometry.dispose(); for (const x of lixo) x.dispose(); },
+    descartar() { for (const i of inst.values()) i.sombra?.geometry.dispose(); for (const w of Object.values(paredes)) w.m.map?.dispose(); for (const x of lixo) x.dispose(); },
   };
   return api;
 }

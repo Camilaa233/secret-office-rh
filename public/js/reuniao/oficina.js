@@ -1,6 +1,7 @@
 // Modo de personalizar a sala de reunião: vê a sala de cima, arrasta, gira, troca, pinta e guarda.
 import * as THREE from 'three';
-import { GRUPOS, PECAS, PAREDES, ARRUMACOES, PORTA } from './catalogo.js';
+import { GRUPOS, PECAS, PAREDES, ARRUMACOES, PORTA, LADOS } from './catalogo.js';
+import { PAPEIS, TINTAS, tintaDe, carregarMarca, amostra } from './papel.js';
 import { daArrumacao, dentro, pacoteDe } from './mobilia.js';
 import { PASTA, REV } from '../v7/config.js';
 
@@ -19,22 +20,48 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
   // ---------- painel ----------
   const raiz = document.createElement('div'); raiz.id = 'oficina';
   raiz.innerHTML = `<button type="button" id="personalizar" hidden>Personalizar a sala</button>
-  <div id="of-topo" hidden><button type="button" data-a="desfazer" aria-label="Desfazer" title="Desfazer">${ic('desfaz')}</button><button type="button" data-a="prontas" aria-expanded="false">Arrumações</button><button type="button" data-a="pronto" class="of-forte">Pronto</button><div id="of-prontas" hidden></div></div>
+  <div id="of-topo" hidden><button type="button" data-a="desfazer" aria-label="Desfazer" title="Desfazer">${ic('desfaz')}</button><button type="button" data-a="restaurar" title="Volta a sala ao que era no início">Restaurar</button><button type="button" data-a="prontas" aria-expanded="false">Arrumações</button><button type="button" data-a="pronto" class="of-forte">Pronto</button><div id="of-prontas" hidden></div></div>
   <section id="of-painel" aria-label="Catálogo de móveis" hidden><div id="of-abas"></div><div id="of-cartoes"></div></section>
   <div id="of-barra" role="toolbar" aria-label="Peça escolhida" hidden></div>`;
   document.body.append(raiz); const $ = (s) => raiz.querySelector(s), botao = $('#personalizar'), topo = $('#of-topo'), painel = $('#of-painel'), barra = $('#of-barra'), prontas = $('#of-prontas');
   $('#of-abas').innerHTML = [...GRUPOS, ['paredes', 'Paredes']].map(([k, n]) => `<button type="button" data-g="${k}">${n}</button>`).join('');
-  prontas.innerHTML = Object.entries(ARRUMACOES).map(([k, a]) => `<button type="button" data-arr="${k}">${a.nome}</button>`).join('');
+  prontas.innerHTML = Object.entries(ARRUMACOES).filter(([k]) => k !== 'hoje').map(([k, a]) => `<button type="button" data-arr="${k}">${a.nome}</button>`).join('');
   const mini = (p) => `${PASTA}mini/${p}.webp${REV}`;
   function abrirGrupo(g) {
-    grupoAberto = g; for (const b of raiz.querySelectorAll('[data-g]')) { b.toggleAttribute('aria-current', b.dataset.g === g); if (b.dataset.g === g && ativa) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } const c = $('#of-cartoes'); c.scrollTop = c.scrollLeft = 0; c.classList.toggle('so-cores', g === 'paredes');
-    c.innerHTML = g === 'paredes' ? PAREDES.map((k, i) => `<button type="button" class="of-cor" data-parede="${k}" style="--c:${k}" aria-label="Cor de parede ${i + 1}" ${mob?.estado.parede === k ? 'aria-current' : ''}></button>`).join('')
-      : Object.entries(PECAS).filter(([, p]) => p.grupo === g && !p.preso).map(([k, p]) => `<button type="button" class="of-cartao" data-por="${k}"><img src="${mini(k)}" alt="" width="96" height="96" loading="lazy"><span>${p.nome}</span></button>`).join('');
+    grupoAberto = g; for (const b of raiz.querySelectorAll('[data-g]')) { b.toggleAttribute('aria-current', b.dataset.g === g); if (b.dataset.g === g && ativa) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } const c = $('#of-cartoes'); c.scrollTop = c.scrollLeft = 0; c.classList.toggle('so-cores', g === 'paredes'); painel.classList.toggle('alto', g === 'paredes'); if (g === 'paredes') { mostrarParedes(); carregarMarca().then(() => grupoAberto === 'paredes' && mostrarParedes(), () => {}); return encaixarLente(); } encaixarLente();
+    c.innerHTML = Object.entries(PECAS).filter(([, p]) => p.grupo === g && !p.preso).map(([k, p]) => `<button type="button" class="of-cartao" data-por="${k}"><img src="${mini(k)}" alt="" width="96" height="96" loading="lazy"><span>${p.nome}</span></button>`).join('');
   }
+  // ---------- paredes ----------
+  let qualParede = 'todas', aviva = null; const ladosEscolhidos = () => (qualParede === 'todas' ? LADOS.map(([l]) => l) : [qualParede]);
+  const bolinha = (atr, k, nome, atual) => `<button type="button" class="of-cor${k === 'suave' ? ' suave' : ''}" ${atr}="${k}" style="--c:${k}" title="${nome}" aria-label="${nome}" ${atual ? 'aria-current' : ''}></button>`;
+  const outraCor = (atr, valor, atual) => `<label class="of-cor of-outra" title="Escolher outra cor" ${atual ? 'aria-current="true"' : ''}><input type="color" ${atr} value="${valor}" aria-label="Escolher outra cor"></label>`;
+  function mostrarParedes() {
+    if (!mob) return; const c = $('#of-cartoes'), L = ladosEscolhidos(), p = mob.estado.paredes[L[0]], mesma = (f) => L.every((l) => f(mob.estado.paredes[l]) === f(p)), cor = mesma((w) => w.cor) ? p.cor : '', papel = mesma((w) => w.papel || '') ? p.papel || '' : null, tinta = mesma(tintaDe) ? tintaDe(p) : '', y = c.scrollTop, rolos = [...c.querySelectorAll('.of-fila')].map((f) => f.scrollLeft);
+    c.innerHTML = `<h3>Qual parede</h3><div class="of-fila of-lados">${[['todas', 'Todas'], ...LADOS].map(([k, n]) => `<button type="button" data-lado="${k}" ${k === qualParede ? 'aria-current' : ''}>${n}</button>`).join('')}</div>
+      <h3>Papel de parede</h3><div class="of-fila of-papeis">${PAPEIS.map(([k, n]) => `<button type="button" class="of-cartao" data-papel="${k}" ${k === papel ? 'aria-current' : ''}><img src="${amostra({ ...p, papel: k })}" alt=""><span>${n}</span></button>`).join('')}</div>
+      ${L.some((l) => mob.estado.paredes[l].papel) ? `<h3>Cor da logo</h3><div class="of-fila of-cores">${outraCor('data-tintalivre', /^#/.test(tintaDe(p)) ? tintaDe(p) : '#643719', tinta && !TINTAS.some(([k]) => k === tinta) && p.tinta)}${TINTAS.map(([k, n]) => bolinha('data-tinta', k, n, k === tinta)).join('')}</div>` : ''}
+      <h3>Cor da parede</h3><div class="of-fila of-cores">${outraCor('data-livre', p.cor, cor && !PAREDES.includes(cor))}${PAREDES.map((k, i) => bolinha('data-parede', k, `Cor de parede ${i + 1}`, k === cor)).join('')}</div>`;
+    c.scrollTop = y; c.querySelectorAll('.of-fila').forEach((f, i) => { f.scrollLeft = rolos[i] || 0; });
+  }
+  const VISTA = { f: 24, e: 62, d: -62, i: 156 }; // de onde se vê bem cada parede
+  function escolherParede(l, girar = true) { qualParede = l; mostrarParedes(); if (l === 'todas') return; if (girar && !visiveis[l]) orb.alvo = VISTA[l]; aviva = { l, t: performance.now() }; }
+  const pintar = (m) => aplicar((e) => { for (const l of ladosEscolhidos()) { Object.assign(e.paredes[l], m); for (const k of ['papel', 'tinta']) if (!e.paredes[l][k]) delete e.paredes[l][k]; } }).then(mostrarParedes);
+  // seletor de cor do navegador: mostra ao vivo e só guarda (e entra no desfazer) ao fechar
+  let antesDaCor = null, vez = 0;
+  raiz.addEventListener('input', (e) => {
+    const i = e.target; if (i.type !== 'color') return; antesDaCor ??= foto(); cancelAnimationFrame(vez);
+    vez = requestAnimationFrame(() => { if (i.dataset.pecalivre !== undefined) { const d = mob.item(sel); if (d) { d.cor = i.value; mob.redesenhar(); marcar(); } return; } for (const l of ladosEscolhidos()) mob.estado.paredes[l][i.dataset.livre !== undefined ? 'cor' : 'tinta'] = i.value; mob.pintarParede(); });
+  });
+  raiz.addEventListener('change', (e) => {
+    const i = e.target; if (i.type !== 'color') return; cancelAnimationFrame(vez); const antes = antesDaCor; antesDaCor = null; const peca = i.dataset.pecalivre !== undefined;
+    if (peca) { const d = mob.item(sel); if (d) d.cor = i.value; mob.redesenhar(); marcar(); } else { for (const l of ladosEscolhidos()) mob.estado.paredes[l][i.dataset.livre !== undefined ? 'cor' : 'tinta'] = i.value; mob.pintarParede(); }
+    if (antes && antes !== foto()) lembrar(antes); guardar(); if (peca) mostrarBarra(); else mostrarParedes();
+  });
+
   function mostrarBarra() {
     const d = sel && mob.item(sel); barra.hidden = !d; if (!d) return; const P = PECAS[d.p], t = trocas(d.p), b = (a, i, n) => `<button type="button" data-a="${a}" aria-label="${n}" title="${n}" ${a === gaveta ? 'aria-expanded="true"' : ''}>${ic(i)}</button>`;
     let extra = ''; if (gaveta === 'troca') extra = `<div class="of-gaveta">${t.map((k) => `<button type="button" class="of-cartao" data-troca="${k}" ${k === d.p ? 'aria-current' : ''}><img src="${mini(k)}" alt="" width="72" height="72"><span>${PECAS[k].nome}</span></button>`).join('')}</div>`;
-    if (gaveta === 'cor' && P.cor) extra = `<div class="of-gaveta">${P.cor[1].map((k, i) => `<button type="button" class="of-cor" data-cor="${k}" style="--c:${k}" aria-label="Cor ${i + 1}" ${(d.cor || P.cor[1][0]) === k ? 'aria-current' : ''}></button>`).join('')}</div>`;
+    if (gaveta === 'cor' && P.cor) extra = `<div class="of-gaveta">${P.cor[1].map((k, i) => `<button type="button" class="of-cor" data-cor="${k}" style="--c:${k}" aria-label="Cor ${i + 1}" ${(d.cor || P.cor[1][0]) === k ? 'aria-current' : ''}></button>`).join('')}${outraCor('data-pecalivre', d.cor || P.cor[1][0], d.cor && !P.cor[1].includes(d.cor))}</div>`;
     barra.innerHTML = `${extra}<strong>${P.nome}</strong><div class="of-acoes">${d.lado || P.onde === 'cadeira' ? '' : b('esq', 'esq', 'Girar para a esquerda') + b('dir', 'dir', 'Girar para a direita')}${t.length > 1 ? b('troca', 'troca', 'Trocar por outro modelo') : ''}${P.cor ? b('cor', 'cor', 'Mudar a cor') : ''}${P.liga ? b('liga', 'liga', d.on ? 'Desligar' : 'Ligar') : ''}${P.preso || P.onde === 'cadeira' ? '' : b('copia', 'copia', 'Duplicar')}${b('lixo', 'lixo', 'Tirar da sala')}</div>`;
   }
 
@@ -81,11 +108,13 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
     const d = mob.item(sel); if (!d) return; const ids = mob.familia(d.id), base = mob.novoId(), mapa = new Map(ids.map((k, i) => [k, base + i]));
     aplicar((e) => { for (const k of ids) { const c = { ...e.itens.find((i) => i.id === k), id: mapa.get(k) }; if (k === d.id) { c.x += d.em ? .08 : .35; c.y -= d.em ? .04 : 0; } else c.em = mapa.get(c.em); e.itens.push(c); } }, { escolha: base }).then((ok) => { if (ok) { firmar(mob.item(base)); marcar(); guardar(); } });
   }
-  async function desfazer() { if (ocupado || !historia.length) return; const e = JSON.parse(historia.pop()); ocupado = true; try { await mob.trocarEstado(e); } finally { ocupado = false; } $('[data-a=desfazer]').disabled = !historia.length; escolher(sel && mob.item(sel) ? sel : null); if (grupoAberto === 'paredes') abrirGrupo('paredes'); guardar(); }
+  async function desfazer() { if (ocupado || !historia.length) return; const e = JSON.parse(historia.pop()); ocupado = true; try { await mob.trocarEstado(e); } finally { ocupado = false; } $('[data-a=desfazer]').disabled = !historia.length; escolher(sel && mob.item(sel) ? sel : null); if (grupoAberto === 'paredes') mostrarParedes(); guardar(); }
+  /** Volta tudo ao que era no início: móveis, paredes e ponto de vista. */
+  async function restaurar() { if (ocupado) return; if (await aplicar((e) => { Object.assign(e, daArrumacao('hoje')); }, { escolha: null, aviso: 'Sala restaurada como no início. Se mudou de ideia, toque em desfazer.' })) { qualParede = 'todas'; Object.assign(orb, { a: ((orb.a % 360) + 360) % 360, alvo: 24, e: 44, mexeu: false }); if (orb.a > 204) orb.a -= 360; encaixarLente(); if (grupoAberto === 'paredes') mostrarParedes(); } }
 
   // ---------- cliques ----------
   const ACOES = {
-    desfazer, pronto: () => fechar(), prontas: () => { prontas.hidden = !prontas.hidden; $('[data-a=prontas]').setAttribute('aria-expanded', String(!prontas.hidden)); },
+    desfazer, restaurar, pronto: () => fechar(), prontas: () => { prontas.hidden = !prontas.hidden; $('[data-a=prontas]').setAttribute('aria-expanded', String(!prontas.hidden)); },
     esq: () => mexer((d) => { d.g = (d.g + 15) % 360; }), dir: () => mexer((d) => { d.g = (d.g - 15) % 360; }), copia: duplicar, lixo: tirar,
     troca: () => { gaveta = gaveta === 'troca' ? null : 'troca'; mostrarBarra(); }, cor: () => { gaveta = gaveta === 'cor' ? null : 'cor'; mostrarBarra(); },
     liga: () => { lembrar(); const d = mob.item(sel); d.on = !d.on; guardar(); mostrarBarra(); },
@@ -93,7 +122,7 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
   raiz.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const s = b.dataset; if (b === botao) return abrir(); if (!s.a?.startsWith('prontas')) fecharProntas();
     if (s.a) ACOES[s.a](); else if (s.g) abrirGrupo(s.g); else if (s.por) por(s.por); else if (s.troca) trocar(s.troca); else if (s.cor) aplicar((x) => { x.itens.find((i) => i.id === sel).cor = s.cor; });
-    else if (s.parede) aplicar((x) => { x.parede = s.parede; }).then(() => abrirGrupo('paredes')); else if (s.arr) aplicar((x) => { const n = daArrumacao(s.arr); Object.assign(x, n); }, { escolha: null, aviso: s.arr === 'sonho' ? 'Uma sugestão para começar. Mude o que quiser.' : '' }).then(() => grupoAberto === 'paredes' && abrirGrupo('paredes'));
+    else if (s.lado) escolherParede(s.lado); else if (s.parede) pintar({ cor: s.parede }); else if (s.papel !== undefined) pintar({ papel: s.papel }); else if (s.tinta) pintar({ tinta: s.tinta }); else if (s.arr) aplicar((x) => { x.itens = daArrumacao(s.arr).itens; }, { escolha: null, aviso: s.arr === 'sonho' ? 'Uma sugestão para começar. Mude o que quiser.' : '' });
   });
   function fecharProntas() { prontas.hidden = true; $('[data-a=prontas]').setAttribute('aria-expanded', 'false'); }
 
@@ -104,6 +133,8 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
   }
   function olhar() {
     if (cam.fov !== LENTE) encaixarLente(); // o palco refaz a lente quando a janela muda
+    if (orb.alvo !== undefined) { const f = orb.alvo - orb.a; if (calmo() || Math.abs(f) < .5) { orb.a = orb.alvo; delete orb.alvo; } else orb.a += f * .12; }
+    if (aviva) { const w = mob.paredes[aviva.l]?.m, k = 1 - (performance.now() - aviva.t) / 900; if (w) { w.emissive.set('#f07d32'); w.emissiveIntensity = Math.max(0, k) * .3; } if (k <= 0) aviva = null; }
     const e = orb.e * graus, a = orb.a * graus, c = v3.set(mob.W / 2, .62, -mob.D / 2); cam.position.set(c.x + Math.sin(a) * Math.cos(e) * orb.r, c.y + Math.sin(e) * orb.r, c.z + Math.cos(a) * Math.cos(e) * orb.r); cam.lookAt(c); cam.updateMatrixWorld();
     const x = cam.position.x, y = -cam.position.z, ve = { e: x > -.02, d: x < mob.W + .02, i: y > -.02, f: y < mob.D + .02 }; for (const k of 'edif') if (partes[k]) partes[k].visible = ve[k]; if (partes.teto) partes.teto.visible = cam.position.y < mob.ALT;
     for (const i of mob.inst.values()) if (i.dado.lado) i.raiz.visible = ve[i.dado.lado]; visiveis = ve;
@@ -137,11 +168,11 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
     if (!ativa) return; if (!ponteiros.has(e.pointerId)) { if (e.pointerType === 'mouse' && !ocupado) tela.style.cursor = pegarPeca(e) ? 'pointer' : 'grab'; return; }
     ponteiros.set(e.pointerId, [e.clientX, e.clientY]); if (!arrasto || ocupado) return; if (arrasto.pinca) { if (ponteiros.size >= 2) { orb.r = limitar(arrasto.r * arrasto.pinca / dist(), 2.6, orb.base * 1.4); orb.mexeu = true; } return; }
     const dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y; arrasto.x = e.clientX; arrasto.y = e.clientY; arrasto.andou += Math.abs(dx) + Math.abs(dy); if (arrasto.andou < 6) return;
-    if (arrasto.peca) { if (sel !== arrasto.peca) escolher(arrasto.peca); tela.style.cursor = 'grabbing'; arrastar(e); } else { orb.a -= dx * .35; orb.e = limitar(orb.e + dy * .25, 12, 86); tela.style.cursor = 'grabbing'; }
+    if (arrasto.peca) { if (sel !== arrasto.peca) escolher(arrasto.peca); tela.style.cursor = 'grabbing'; arrastar(e); } else { delete orb.alvo; orb.a -= dx * .35; orb.e = limitar(orb.e + dy * .25, 12, 86); tela.style.cursor = 'grabbing'; }
   });
   const soltar = (e) => {
     if (!ponteiros.delete(e.pointerId) || !ativa) return; const a = arrasto; if (a?.pinca) { if (!ponteiros.size) arrasto = null; return; } arrasto = null; tela.style.cursor = 'grab'; if (!a) return;
-    if (a.andou < 6) { if (e.type === 'pointerup') escolher(a.peca); } else if (a.peca && a.antes !== foto()) { lembrar(a.antes); guardar(); if (sel) { for (const id of mob.familia(sel)) mob.sombrear(mob.inst.get(id)); mostrarBarra(); } }
+    if (a.andou < 6) { if (e.type === 'pointerup') { escolher(a.peca); if (!a.peca && grupoAberto === 'paredes') { const q = naParede(mirar(e)); if (q && q.z > 0 && q.z < mob.ALT && q.x > 0 && q.x < ('fi'.includes(q.lado) ? mob.W : mob.D)) escolherParede(q.lado, false); } } } else if (a.peca && a.antes !== foto()) { lembrar(a.antes); guardar(); if (sel) { for (const id of mob.familia(sel)) mob.sombrear(mob.inst.get(id)); mostrarBarra(); } }
   };
   tela.addEventListener('pointerup', soltar); tela.addEventListener('pointercancel', soltar);
   tela.addEventListener('wheel', (e) => { if (!ativa) return; e.preventDefault(); orb.r = limitar(orb.r * (1 + Math.sign(e.deltaY) * .08), 2.6, orb.base * 1.4); orb.mexeu = true; }, { passive: false });
