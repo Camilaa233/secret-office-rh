@@ -6,6 +6,7 @@ import { modelo, imagem, mapaDeLuz, assado } from '../v7/sala.js';
 import { PASTA, REV } from '../v7/config.js';
 import { PECAS, ARRUMACOES, PAREDES, TETO, CLIMAS, PORTA, LADOS, todasIguais, pacoteDe } from './catalogo.js';
 import { PAPEIS, TINTAS, carregarMarca, papelDeParede } from './papel.js';
+import { TETOS, DESCE, BORDA, criarForro } from './forro.js';
 import { conferirTracos, criarFolha } from './rabisco.js';
 
 const graus = Math.PI / 180, CHAVE = 'sala-reuniao-v1', limitar = THREE.MathUtils.clamp;
@@ -42,7 +43,7 @@ export function validar(e, W, D) {
     const soltos = new Set(itens.filter((i) => !i.em).map((i) => i.id)); for (let n = 0, ant = -1; n < 9 && soltos.size !== ant; n++) { ant = soltos.size; for (const i of itens) if (soltos.has(i.em)) soltos.add(i.id); } // sem ninguém pendurado em quem não existe
     if (e.v !== 2) for (const i of itens) if (!i.em) { const L = 'ed'.includes(i.lado || '-') ? D / 2.9 : W / 2.8; i.x *= L; i.y *= D / 2.9; } // a sala encolheu: aproxima a arrumação antiga
     const hex = (c) => /^#[0-9a-f]{6}$/.test(c), parede = (p) => ({ cor: hex(p?.cor) ? p.cor : hex(e.parede) ? e.parede : PAREDES[0], ...(p?.papel && PAPEIS.some(([k]) => k === p.papel) && { papel: p.papel }), ...((hex(p?.tinta) || TINTAS.some(([k]) => k === p?.tinta)) && { tinta: p.tinta }), ...(p?.r?.length && { r: conferirTracos(p.r) }) }); // e.parede: de quando havia uma cor só
-    const teto = parede(e.teto); delete teto.r; if (!hex(e.teto?.cor)) teto.cor = TETO; if (teto.papel === 'grande') delete teto.papel;
+    const T = e.teto, novo = !T?.papel || TETOS.some(([k]) => k === T.papel), teto = { cor: novo && hex(T?.cor) ? T.cor : TETO, ...(novo && T?.papel && { papel: T.papel, ...(T.off && { off: true }) }) }; // estampas que o teto já teve voltam a ser gesso
     return { v: 2, paredes: Object.fromEntries(LADOS.map(([l]) => [l, parede(e.paredes?.[l])])), teto, clima: CLIMAS.some(([k]) => k === e.clima) ? e.clima : 'dia', porta: !!e.porta, itens: itens.filter((i) => soltos.has(i.id) && (PECAS[i.p].onde !== 'parede' || i.lado)) };
   } catch { return null; }
 }
@@ -89,10 +90,11 @@ export async function carregarMobilia(palco, s, caixa, [, , W, D], aoAndar = () 
   const aumentada = (b, k, parede) => (k.every((n) => n === 1) ? b : { ...b, caixa: b.caixa.map((v) => v.map((n, j) => n * k[j])), ...(b.sombra && { sombra: b.sombra.map((n, j) => n * (j % 2 ? k[parede ? 2 : 1] : k[0])) }) });
   /** Superfície de cima, já no tamanho da peça: [altura, contorno]. */
   const topoDe = (i) => { const T = PECAS[i.dado.p].topo, k = escalaDe(i.dado); return T && (k.every((n) => n === 1) ? T : [T[0] * k[2], T[1].map(([x, y]) => [x * k[0], y * k[1]])]); };
+  const temSanca = () => estado.teto.papel === 'sanca', sobSanca = (d) => temSanca() && (d.x < BORDA || d.x > W - BORDA || d.y < BORDA || d.y > D - BORDA);
   function encaixar(i) { // posição da peça a partir do dado
     const d = i.dado, P = PECAS[d.p], mae = d.em ? inst.get(d.em) : null, k = escalaDe(d), chave = k.join(); if (i.chave !== chave) { i.chave = chave; i.s = Math.cbrt(k[0] * k[1] * k[2]); i.corpo.scale.set(k[0], k[2], k[1]); i.meta = aumentada(i.base, k, P.onde === 'parede'); }
     if (d.lado) { const a = d.x; i.raiz.position.set(...{ f: [a, d.z, -D + .001], i: [a, d.z, -.001], e: [.001, d.z, -a], d: [W - .001, d.z, -a] }[d.lado]); i.raiz.rotation.y = GIRO_PAREDE[d.lado] * graus; }
-    else { i.raiz.position.set(d.x, P.onde === 'teto' ? ALT : mae && P.onde !== 'cadeira' ? topoDe(mae)[0] : 0, -d.y); i.raiz.rotation.y = d.g * graus; }
+    else { i.raiz.position.set(d.x, P.onde === 'teto' ? ALT - (sobSanca(d) ? DESCE : 0) : mae && P.onde !== 'cadeira' ? topoDe(mae)[0] : 0, -d.y); i.raiz.rotation.y = d.g * graus; }
     const pai = mae ? mae.raiz : grupo; if (i.raiz.parent !== pai) pai.add(i.raiz);
   }
   const temTapete = () => estado.itens.some((d) => d.p === 'tapete');
@@ -106,20 +108,23 @@ export async function carregarMobilia(palco, s, caixa, [, , W, D], aoAndar = () 
   }
   function tirar(i) { i.sombra?.geometry.dispose(); i.folha?.descartar(); i.raiz.removeFromParent(); inst.delete(i.dado.id); }
   // --- paredes: cada uma com a sua tinta ou papel ---
-  const paredes = {}, compr = (l) => ('fi'.includes(l) ? W : D); s.grupo.updateMatrixWorld(true); const paraSala = s.grupo.matrixWorld.clone().invert();
+  const paredes = {}, compr = (l) => ('fi'.includes(l) ? W : D); s.grupo.updateMatrixWorld(true); const paraSala = s.grupo.matrixWorld.clone().invert(); let forro = null;
   s.grupo.traverse((o) => {
     if (!o.isMesh || !/^(Parede|Teto)R$/.test(o.material.name)) return; let l = null; for (let q = o; q && !l; q = q.parent) l = /^casca_([fedi]|teto)$/.exec(q.name)?.[1]; if (!l || (l === 'teto') !== (o.material.name === 'TetoR')) return;
     if (!paredes[l]) { const n = o.material.clone(); assado(n, caixa, s.inversa, luzes); lixo.push(n); paredes[l] = { m: n, chave: '' }; } o.material = paredes[l].m;
     const M = paraSala.clone().multiply(o.matrixWorld), P = o.geometry.attributes.position, uv = new Float32Array(P.count * 2), v = new THREE.Vector3(); // coordenadas em metros, da esquerda para a direita de quem olha a parede
     for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); uv[2 * i] = { f: v.x, i: W - v.x, e: -v.z, d: D + v.z, teto: v.x }[l]; uv[2 * i + 1] = l === 'teto' ? D + v.z : v.y; } o.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (l === 'teto' && /^casca_teto/.test(o.name + o.parent.name)) forro = { malha: o, M };
   });
+  if (forro) { forro = criarForro({ ...forro, sala: s.grupo, parede: paredes.teto, W, D, ALT, fraco: palco.fraco, novo: (m) => { const n = m.clone(); assado(n, caixa, s.inversa, luzes); lixo.push(n); return n; } }); s.grupo.updateMatrixWorld(true); let c = s.grupo.getObjectByName('casca_teto'); c?.attach(forro.grupo); }
   // folha de rabiscar de cada parede, rente a ela; a porta não recebe tinta
   for (const [l] of LADOS) { const L = compr(l), f = criarFolha(L, ALT, palco.fraco, l === PORTA.lado ? [L - PORTA.x - .475, 0, L - PORTA.x + .475, 2.165] : null), m = f.malha, e = .002; m.position.set(...{ f: [W / 2, ALT / 2, -D + e], i: [W / 2, ALT / 2, -e], e: [e, ALT / 2, -D / 2], d: [W - e, ALT / 2, -D / 2] }[l]); m.rotation.y = GIRO_PAREDE[l] * graus; s.grupo.add(m); if (paredes[l]) paredes[l].folha = f; }
   function pintarParede() {
+    forro?.pintar(estado.teto);
     for (const [l, w] of Object.entries(paredes)) {
-      const { r, ...p } = l === 'teto' ? estado.teto : estado.paredes[l], chave = JSON.stringify(p); w.folha?.desenhar(r); if (w.chave === chave) continue; w.chave = chave;
+      if (l === 'teto') continue; const { r, ...p } = estado.paredes[l], chave = JSON.stringify(p); w.folha?.desenhar(r); if (w.chave === chave) continue; w.chave = chave;
       const vestir = (t) => { const tinha = !!w.m.map; w.m.map?.dispose(); w.m.map = t; w.m.color.set(t ? '#ffffff' : p.cor); if (tinha !== !!t) w.m.needsUpdate = true; }; if (!p.papel) { vestir(null); continue; }
-      carregarMarca().then(() => { if (w.chave === chave) vestir(papelDeParede(p, compr(l), l === 'teto' ? D : ALT, l === PORTA.lado ? (D - PORTA.x - PORTA.meia) / 2 / D : .5, palco.fraco)); }, () => { w.chave = ''; vestir(null); });
+      carregarMarca().then(() => { if (w.chave === chave) vestir(papelDeParede(p, compr(l), ALT, l === PORTA.lado ? (D - PORTA.x - PORTA.meia) / 2 / D : .5, palco.fraco)); }, () => { w.chave = ''; vestir(null); });
     }
   }
   // --- porta: a folha fechada e a aberta têm luz própria; troca no meio do movimento ---
@@ -132,7 +137,8 @@ export async function carregarMobilia(palco, s, caixa, [, , W, D], aoAndar = () 
   // --- claridade e lâmpadas ---
   const paineis = s.materiais.filter((m) => m.name === 'PainelLed').map((m) => [m, m.emissiveIntensity]), lv = new THREE.Vector3(), lc = new THREE.Color();
   function iluminar() {
-    const C = CLIMA[estado.clima] || CLIMA.dia; luzes.amb.value.set(...C.amb); for (const [m, v] of paineis) m.emissiveIntensity = v * C.painel; let n = 0; grupo.updateMatrixWorld(true);
+    const C = CLIMA[estado.clima] || CLIMA.dia; luzes.amb.value.set(...C.amb); for (const [m, v] of paineis) m.emissiveIntensity = v * C.painel; let n = 0; const fita = temSanca() && !estado.teto.off; forro?.clarear(fita ? .30 + C.lamp * .55 : 0); grupo.updateMatrixWorld(true);
+    if (fita) { luzes.p.value[0].set(W / 2, 1.55, -D / 2).applyMatrix4(s.grupo.matrixWorld); lc.set('#ffd9a8'); const k = 1.9 * C.lamp; luzes.c.value[n++].set(lc.r * k, lc.g * k, lc.b * k); }
     for (const i of inst.values()) { const L = PECAS[i.dado.p].luz; if (!L || i.dado.off || n >= 8) continue; i.corpo.localToWorld(lv.set(L[2], L[4], -L[3])); luzes.p.value[n].copy(lv); lc.set(L[0]); const k = L[1] * C.lamp * Math.min(1.6, i.s ** 1.2); luzes.c.value[n++].set(lc.r * k, lc.g * k, lc.b * k); } luzes.n.value = n; const doma = 1 / Math.max(1, Math.sqrt(n / 2.5)); for (let k = 0; k < n; k++) luzes.c.value[k].multiplyScalar(doma); // muitas lâmpadas juntas não estouram a sala
     const a = C.amb.map((v) => Math.min(1, v * .85 + (n ? .22 : .05))); porta.costas.material.color.setRGB(...a).multiplyScalar(.62); for (const w of Object.values(paredes)) w.folha?.claridade(...a); for (const i of inst.values()) i.folha?.claridade(...a);
   }
@@ -164,7 +170,7 @@ export async function carregarMobilia(palco, s, caixa, [, , W, D], aoAndar = () 
     /** Mantém a peça dentro da sala, da parede ou da superfície. */
     conter(d) {
       const f = api.pegada(d), cabe = (v, a, b) => (a > b ? (a + b) / 2 : limitar(v, a, b));
-      if (d.lado) { const m = f.lx / 2 + .02; d.x = cabe(d.x, m, ('fi'.includes(d.lado) ? W : D) - m); if (!PECAS[d.p].preso) d.z = cabe(d.z, .05 - f.baixo, ALT - .03 - f.alto);
+      if (d.lado) { const m = f.lx / 2 + .02; d.x = cabe(d.x, m, ('fi'.includes(d.lado) ? W : D) - m); if (!PECAS[d.p].preso) d.z = cabe(d.z, .05 - f.baixo, ALT - .03 - (temSanca() ? DESCE : 0) - f.alto);
         if (d.lado === PORTA.lado && d.z + f.baixo < PORTA.alto && Math.abs(d.x - PORTA.x) < PORTA.meia + f.lx / 2) { // não cobre a porta: vai para o lado que couber, ou para cima dela
           const folga = PORTA.meia + f.lx / 2, antes = PORTA.x - folga, depois = PORTA.x + folga, cabeA = antes >= m, cabeD = depois <= D - m; if (cabeA && (d.x <= PORTA.x || !cabeD)) d.x = antes; else if (cabeD) d.x = depois; else if (PORTA.alto + f.alto - f.baixo < ALT) d.z = PORTA.alto - f.baixo; else { d.lado = 'i'; d.x = cabe(d.x, m, W - m); }
         } } else if (d.em) { if (PECAS[d.p].onde === 'cadeira') { d.x = d.y = d.g = 0; return; } const pol = topoDe(inst.get(d.em))[1]; if (!dentro(pol, d.x, d.y)) [d.x, d.y] = maisPerto(pol, d.x, d.y); } else { d.x = cabe(d.x, .02 - f.x0, W - .02 - f.x1); d.y = cabe(d.y, .02 - f.y0, D - .02 - f.y1); }
@@ -173,7 +179,7 @@ export async function carregarMobilia(palco, s, caixa, [, , W, D], aoAndar = () 
       for (const i of inst.values()) if (i.pas) { const E = EIXO[i.dado.p]; i.vel += ((i.dado.on ? 1 : 0) - i.vel) * Math.min(1, dt * .9); if (i.vel > .004 && !calmo) i.pas.rotation[E.eixo] += dt * E.v * i.vel; }
       const alvo = estado.porta ? 88 : 0; if (porta.g !== alvo) { const f = alvo - porta.g; girarPorta(calmo || Math.abs(f) < .6 ? alvo : porta.g + f * Math.min(1, dt * 5)); }
     },
-    descartar() { for (const i of inst.values()) { i.sombra?.geometry.dispose(); i.folha?.descartar(); } for (const w of Object.values(paredes)) { w.m.map?.dispose(); w.folha?.descartar(); } for (const x of lixo) x.dispose(); },
+    descartar() { forro?.descartar(); for (const i of inst.values()) { i.sombra?.geometry.dispose(); i.folha?.descartar(); } for (const w of Object.values(paredes)) { w.m.map?.dispose(); w.folha?.descartar(); } for (const x of lixo) x.dispose(); },
   };
   return api;
 }

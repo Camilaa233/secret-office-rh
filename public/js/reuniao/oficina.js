@@ -1,6 +1,7 @@
 // Modo de personalizar a sala de reunião: vê a sala de cima (ou o teto, de baixo), arrasta, gira, aumenta, troca, pinta, rabisca e guarda.
 import * as THREE from 'three';
-import { GRUPOS, PECAS, PAREDES, TETO, CLIMAS, ARRUMACOES, PORTA, LADOS, pacoteDe } from './catalogo.js';
+import { GRUPOS, PECAS, PAREDES, CLIMAS, ARRUMACOES, PORTA, LADOS, pacoteDe } from './catalogo.js';
+import { TETOS, coresDoTeto, corAoTrocar } from './forro.js';
 import { PAPEIS, TINTAS, tintaDe, temTinta, carregarMarca, amostra } from './papel.js';
 import { daArrumacao, dentro, GIRO_PAREDE, TAMANHO, ESTICA } from './mobilia.js';
 import { cheio } from './rabisco.js';
@@ -45,19 +46,20 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
   const outraCor = (atr, valor, atual) => `<label class="of-cor of-outra" title="Escolher outra cor" ${atual ? 'aria-current="true"' : ''}><input type="color" ${atr} value="${valor}" aria-label="Escolher outra cor"></label>`;
   const botoes = (atr, lista, atual) => `<div class="of-fila of-lados">${lista.map(([k, n]) => `<button type="button" ${atr}="${k}" ${k === atual ? 'aria-current' : ''}>${n}</button>`).join('')}</div>`;
   const encher = (html) => { const c = $('#of-cartoes'), y = c.scrollTop, rolos = [...c.querySelectorAll('.of-fila')].map((f) => f.scrollLeft); c.innerHTML = html; c.scrollTop = y; c.querySelectorAll('.of-fila').forEach((f, i) => { f.scrollLeft = rolos[i] || 0; }); };
-  function coresDe(A, papeis, titulo, cores) { // papéis, cor da estampa e cor do fundo
+  function coresDe(A, papeis, titulo, cores, foto = null) { // papéis, cor da estampa e cor do fundo
     const p = A[0], mesma = (f) => A.every((w) => f(w) === f(p)), cor = mesma((w) => w.cor) ? p.cor : '', papel = mesma((w) => w.papel || '') ? p.papel || '' : null, tinta = mesma(tintaDe) ? tintaDe(p) : '';
-    return `<div class="of-fila of-papeis">${papeis.map(([k, n]) => `<button type="button" class="of-cartao" data-papel="${k}" ${k === papel ? 'aria-current' : ''}><img src="${amostra({ ...p, papel: k, tinta: p.tinta })}" alt=""><span>${n}</span></button>`).join('')}</div>
-      ${A.some((w) => temTinta(w.papel)) ? `<h3>Cor da estampa</h3><div class="of-fila of-cores">${outraCor('data-tintalivre', /^#/.test(tintaDe(p)) ? tintaDe(p) : '#643719', tinta && !TINTAS.some(([k]) => k === tinta) && p.tinta)}${TINTAS.map(([k, n]) => bolinha('data-tinta', k, n, k === tinta)).join('')}</div>` : ''}
+    return `<div class="of-fila of-papeis">${papeis.map(([k, n]) => `<button type="button" class="of-cartao" data-papel="${k}" ${k === papel ? 'aria-current' : ''}><img src="${foto ? foto(k) : amostra({ ...p, papel: k, tinta: p.tinta })}" alt=""><span>${n}</span></button>`).join('')}</div>
+      ${!foto && A.some((w) => temTinta(w.papel)) ? `<h3>Cor da estampa</h3><div class="of-fila of-cores">${outraCor('data-tintalivre', /^#/.test(tintaDe(p)) ? tintaDe(p) : '#643719', tinta && !TINTAS.some(([k]) => k === tinta) && p.tinta)}${TINTAS.map(([k, n]) => bolinha('data-tinta', k, n, k === tinta)).join('')}</div>` : ''}
       <h3>${titulo}</h3><div class="of-fila of-cores">${outraCor('data-livre', p.cor, cor && !cores.includes(cor))}${cores.map((k, i) => bolinha('data-parede', k, `Cor ${i + 1}`, k === cor)).join('')}</div>`;
   }
   function mostrarParedes() {
     if (!mob) return; encher(`<h3>Qual parede</h3>${botoes('data-lado', [['todas', 'Todas'], ...LADOS], qualParede)}<h3>Papel de parede</h3>${coresDe(alvos(mob.estado), PAPEIS, 'Cor da parede', PAREDES)}<h3>Porta</h3>${botoes('data-porta', [['', 'Fechada'], ['1', 'Aberta']], mob.estado.porta ? '1' : '')}`);
   }
   function mostrarTeto() {
-    if (!mob) return; const ordem = ['', 'ceu', 'estrelas', 'ripado'], papeis = PAPEIS.filter(([k]) => k !== 'grande').sort(([a], [b]) => (ordem.indexOf(a) + 1 || 9) - (ordem.indexOf(b) + 1 || 9)), L = mob.estado.itens.filter((i) => PECAS[i.p].luz);
-    encher(`<h3>Luz da sala</h3>${botoes('data-clima', CLIMAS, mob.estado.clima)}${L.length ? `<h3>Lâmpadas e lustres</h3>${botoes('data-lampadas', [['1', 'Acender todos'], ['', 'Apagar todos']], L.every((i) => !i.off) ? '1' : L.every((i) => i.off) ? '' : null)}` : ''}<h3>Acabamento do teto</h3>${coresDe([mob.estado.teto], papeis, 'Cor do teto', [TETO, ...PAREDES.filter((c) => c !== TETO)])}`);
+    if (!mob) return; const T = mob.estado.teto, L = mob.estado.itens.filter((i) => PECAS[i.p].luz); if (T.papel === 'sanca') L.push(T);
+    encher(`<h3>Luz da sala</h3>${botoes('data-clima', CLIMAS, mob.estado.clima)}${L.length ? `<h3>Lâmpadas e lustres</h3>${botoes('data-lampadas', [['1', 'Acender todos'], ['', 'Apagar todos']], L.every((i) => !i.off) ? '1' : L.every((i) => i.off) ? '' : null)}` : ''}<h3>Acabamento do teto</h3>${coresDe([T], TETOS, T.papel === 'madeira' ? 'Tom da madeira' : T.papel === 'concreto' ? 'Tom do concreto' : 'Cor do teto', coresDoTeto(T.papel), (k) => mini('forro-' + (k || 'gesso')))}`);
   }
+  const pintarTeto = (papel) => aplicar((e) => { const T = e.teto; T.cor = corAoTrocar(T.papel, papel, T.cor); if (papel) T.papel = papel; else delete T.papel; delete T.off; }).then((ok) => { if (ok) { for (const i of mob.estado.itens) if (i.lado && !PECAS[i.p].preso) firmar(i); guardar(); } });
   const VISTA = { f: 24, e: 62, d: -62, i: 156 }; // de onde se vê bem cada parede
   function escolherParede(l, girar = true) { qualParede = l; mostrarParedes(); if (l === 'todas') return; if (girar && !visiveis[l]) ir({ a: VISTA[l] }); aviva = { l, t: performance.now() }; }
   const pintar = (m) => aplicar((e) => { for (const w of alvos(e)) { Object.assign(w, m); for (const k of ['papel', 'tinta']) if (!w[k]) delete w[k]; } });
@@ -253,8 +255,8 @@ export function criarOficina({ palco, avisar, aoAbrir, aoFechar, som, calmo }) {
   raiz.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const s = b.dataset; if (b === botao) return abrir(); b.blur(); if (apagando && +s.apagar !== apagando) { apagando = null; if (!painelSalas.hidden) mostrarSalas(); }
     if (s.a) ACOES[s.a](); else if (s.g) abrirGrupo(s.g); else if (s.por) por(s.por); else if (s.troca) trocar(s.troca); else if (s.cor) aplicar((x) => { x.itens.find((i) => i.id === sel).cor = s.cor; });
-    else if (s.lado) escolherParede(s.lado); else if (s.parede) pintar({ cor: s.parede }); else if (s.papel !== undefined) pintar({ papel: s.papel }); else if (s.tinta) pintar({ tinta: s.tinta });
-    else if (s.porta !== undefined) aplicar((x) => { x.porta = !!s.porta; }).then(() => { if (!visiveis.d) ir({ a: -50 }); }); else if (s.clima) aplicar((x) => { x.clima = s.clima; }); else if (s.lampadas !== undefined) aplicar((x) => { for (const i of x.itens) if (PECAS[i.p].luz) { if (s.lampadas) delete i.off; else i.off = true; } });
+    else if (s.lado) escolherParede(s.lado); else if (s.parede) pintar({ cor: s.parede }); else if (s.papel !== undefined) { if (grupoAberto === 'teto') pintarTeto(s.papel); else pintar({ papel: s.papel }); } else if (s.tinta) pintar({ tinta: s.tinta });
+    else if (s.porta !== undefined) aplicar((x) => { x.porta = !!s.porta; }).then(() => { if (!visiveis.d) ir({ a: -50 }); }); else if (s.clima) aplicar((x) => { x.clima = s.clima; }); else if (s.lampadas !== undefined) aplicar((x) => { for (const i of x.itens) if (PECAS[i.p].luz) { if (s.lampadas) delete i.off; else i.off = true; } if (x.teto.papel === 'sanca') { if (s.lampadas) delete x.teto.off; else x.teto.off = true; } });
     else if (s.risconde) mirarRisco(+s.risconde || s.risconde); else if (s.grossura) { risco.e = +s.grossura; mostrarRisco(); } else if (s.caneta) { risco.cor = s.caneta; risco.apaga = false; mostrarRisco(); }
     else if (s.abrir) abrirSala(mob.validar(JSON.parse(JSON.stringify(achar(+s.abrir)?.e || null))), 'Sala aberta. A que estava antes ficou no histórico.'); else if (s.boa) { favoritar(+s.boa); mostrarSalas(); } else if (s.apagar) { if (apagando === +s.apagar) { apagar(apagando); apagando = null; } else apagando = +s.apagar; mostrarSalas(); }
     else if (s.arr) abrirSala(daArrumacao(s.arr), s.arr === 'vazia' ? '' : 'Uma ideia para começar. Mude o que quiser.');

@@ -1,4 +1,4 @@
-// Papel de parede e acabamento do teto: desenha a estampa num canvas, na cor do fundo e na cor de tinta escolhidas.
+// Papel de parede: desenha a estampa num canvas, na cor do fundo e na cor de tinta escolhidas.
 import * as THREE from 'three';
 
 export const PAPEIS = [['', 'Liso'], ['emblema', 'Emblema'], ['nome', 'Nome'], ['misto', 'Emblema e nome'], ['grande', 'Logo grande'], ['listras', 'Listras'], ['xadrez', 'Xadrez'], ['bolinhas', 'Bolinhas'], ['folhas', 'Folhagem'], ['tijolo', 'Tijolinho'], ['ripado', 'Ripado'], ['ceu', 'Céu'], ['estrelas', 'Noite estrelada']];
