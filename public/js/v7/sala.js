@@ -7,12 +7,13 @@ import { PASTA, REV } from './config.js';
 const GRUPOS = ['piso', 'casca', 'fundo', 'esquerda', 'direita', 'entrada', 'plantas', 'natal']; // mapas de luz do RH
 const RH = { a: [5.5, 2.62, 1.6], b: [0, 0, -8.2], c: [3.2, 1.25, -3.9] }; // caixa da sala e ponto de onde o panorama foi tirado
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), tl = new THREE.TextureLoader();
-const modelo = (a) => gltf.loadAsync(PASTA + a + REV), imagem = (a) => tl.loadAsync(PASTA + a + REV);
-const mapaDeLuz = (t) => { t.flipY = false; t.channel = 1; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+export const modelo = (a) => gltf.loadAsync(PASTA + a + REV);
+export const imagem = (a) => tl.loadAsync(PASTA + a + REV);
+export const mapaDeLuz = (t) => { t.flipY = false; t.channel = 1; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 
 // A luz já está nas texturas: o material ignora as lâmpadas em tempo real, e o reflexo é corrigido para as paredes da sala.
 const num = (v) => v.toFixed(3);
-function assado(m, caixa, inversa) {
+export function assado(m, caixa, inversa) {
   m.onBeforeCompile = (s) => {
     s.uniforms.salaInv = { value: inversa }; // a sala pode estar deslocada, vista pelo vão de outra
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSala; uniform mat4 salaInv;').replace('#include <project_vertex>', '#include <project_vertex>\nvSala = (salaInv * modelMatrix * vec4(transformed, 1.)).xyz;');
@@ -79,5 +80,9 @@ export async function carregarAmbiente(palco, nome, [, , W, D], aoAndar = () => 
   const achado = m.scene.getObjectByName('achado'); achado?.removeFromParent(); // enfeite de uma brincadeira antiga
   mapaDeLuz(luz); const alvo = panorama(palco, reflexo), inversa = new THREE.Matrix4(), materiais = aplicarLuz(m.scene, () => luz, caixa, palco.fraco, lixo, 3.2, alvo.texture, inversa);
   const grupo = new THREE.Group(); grupo.add(m.scene); grupo.userData.sala = true;
-  return { grupo, solido: m.scene, inversa, materiais, ambiente: alvo.texture, descartar: descartavel([...lixo, luz, alvo]) };
+  const s = { grupo, solido: m.scene, inversa, materiais, ambiente: alvo.texture, descartar: descartavel([...lixo, luz, alvo]) };
+  if (nome === 'reuniao') { // móveis soltos, que podem ser trocados
+    const { carregarMobilia } = await import('../reuniao/mobilia.js'), casca = s.descartar; s.mobilia = await carregarMobilia(palco, s, caixa, [0, 0, W, D]); s.solido = grupo; s.viver = s.mobilia.viver; s.descartar = () => { casca(); s.mobilia.descartar(); };
+  }
+  return s;
 }

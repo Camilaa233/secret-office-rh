@@ -5,7 +5,15 @@ Passeio livre, em primeira pessoa, pelo escritório: oito salas ligadas como no 
 ## Como andar
 - Computador: W A S D ou setas, Shift para ir mais rápido, arrastar para olhar, clicar no chão para ir até lá. Porta: clicar, andar contra ela ou apertar E.
 - Celular: alavanca para andar, arrastar para olhar, tocar no chão ou na porta.
-- O botão com o nome da sala abre a lista e leva direto a qualquer uma. `#copa`, `#lab` etc. no endereço abrem a sala.
+- O botão com o nome da sala abre a lista e leva direto a qualquer uma. `#copa`, `#reuniao` etc. no endereço abrem a sala.
+
+## Personalizar a sala de reunião
+Dentro da sala de reunião aparece o botão **Personalizar a sala**. A sala é vista de cima, sem as paredes da frente.
+- Arrastar uma peça move; o que está em cima vai junto. Arrastar o fundo gira a sala; a roda do mouse ou dois dedos aproximam.
+- Peça escolhida: girar, trocar de modelo, mudar a cor, ligar, duplicar ou tirar. No teclado: setas, R, Delete, Ctrl+Z e Esc.
+- O catálogo acrescenta mesas, cadeiras, telas, ar-condicionado, armários, decoração e cores de parede.
+- "Arrumações" traz a sala como é hoje, uma sugestão renovada e a sala vazia.
+- A arrumação fica guardada só no navegador de quem mexeu (`localStorage`, chave `sala-reuniao-v1`).
 
 ## Trajeto
 Rua → recepção (porta de vidro, onde o passeio começa) → RH (porta na parede laranja) → administrativo (aberto) → corredor (aberto) → copa (aberta), treinamento, sala de reunião e sala reservada.
@@ -17,6 +25,7 @@ Rua → recepção (porta de vidro, onde o passeio começa) → RH (porta na par
 - `public/js/passagens.js`: passagens abertas (RH, administrativo, corredor e copa). A sala vizinha aparece pelo vão e se atravessa andando.
 - `public/js/chao.js`: descobre sozinho, a partir do modelo 3D, onde dá para pisar, e calcula caminhos.
 - `public/js/v7/sala.js`: carrega os modelos com a luz já calculada. `v7/rh.js`: trem, relógio e luzes do RH.
+- `public/js/reuniao/`: `catalogo.js` (peças, cores e arrumações prontas), `mobilia.js` (peças soltas, sombras e o que fica guardado) e `oficina.js` (modo de personalizar).
 - `public/js/palco.js`: renderizador e nitidez adaptativa. `audio.js` e `trilha.js`: música.
 - `arte3d/`: scripts do Blender e de empacotamento que geram `public/assets/v7/`.
 - `?depurar=1` no endereço expõe `window.__p` para testes.

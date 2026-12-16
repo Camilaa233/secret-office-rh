@@ -42,7 +42,7 @@ export function mapearChao(modelo, limites, inicio, vaos = []) {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) livre[j * nx + i] = disco.every(([a, b]) => { const x = i + a, y = j + b; return abertura(x, y) || (x >= 0 && y >= 0 && x < nx && y < ny && !solido[y * nx + x]); }) ? 1 : 0;
   // só vale o que está ligado ao ponto de entrada (nada de aparecer atrás de um armário)
   const centro = (k) => [x0 + (k % nx + 0.5) * CEL, y0 + (Math.floor(k / nx) + 0.5) * CEL];
-  const proxima = (x, y, mapa) => { let m = -1, d = Infinity; for (let k = 0; k < mapa.length; k++) if (mapa[k]) { const c = centro(k), e = (c[0] - x) ** 2 + (c[1] - y) ** 2; if (e < d) { d = e; m = k; } } return m; };
+  const proxima = (x, y, mapa) => { let m = -1, d = Infinity; for (let k = 0; k < mapa.length; k++) if (mapa[k]) { const c = centro(k), e = (c[0] - x) ** 2 + (c[1] - y) ** 2; if (e < d) { d = e; m = k; } } return m < 0 ? Math.max(0, celula(x, -y)) : m; };
   const pisavel = new Uint8Array(nx * ny), fila = [proxima(inicio[0], inicio[1], livre)]; pisavel[fila[0]] = 1;
   for (let q = 0; q < fila.length; q++) { const k = fila[q], i = k % nx; for (const [d, ok] of [[1, i < nx - 1], [-1, i > 0], [nx, true], [-nx, true]]) { const n = k + d; if (ok && n >= 0 && n < nx * ny && livre[n] && !pisavel[n]) { pisavel[n] = 1; fila.push(n); } } }
 

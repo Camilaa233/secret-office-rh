@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const RAIZ = dirname(fileURLToPath(import.meta.url)), PORTA = Number(process.env.PORT || 3000), VERSAO = Date.now().toString(36);
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.glb': 'model/gltf-binary',
-  '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
+  '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 const PASTAS = [['/vendor/three/', join(RAIZ, 'node_modules/three/')], ['/', join(RAIZ, 'public/')]];
 const INDEX = readFileSync(join(RAIZ, 'public/index.html'), 'utf8').replaceAll('__V__', VERSAO);
 

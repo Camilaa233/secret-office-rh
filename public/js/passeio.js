@@ -7,6 +7,7 @@ import { mapearChao } from './chao.js';
 import { LUGARES, DENTRO, INICIO } from './lugares.js';
 import { prepararSala, montarPassagens, mostrarVizinhas, tornarAtual, atravessou, ALTURA } from './passagens.js';
 import { som, montarControleSom } from './audio.js';
+import { criarOficina } from './reuniao/oficina.js';
 
 const $ = (s) => document.querySelector(s), graus = Math.PI / 180, limitar = THREE.MathUtils.clamp, OLHOS = 1.6, ANDAR = 1.75, CORRER = 3.1;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -14,7 +15,7 @@ const tela = $('#palco'), veu = $('#veu'), barra = $('#barra'), aviso = $('#port
 const palco = criarPalco(tela), salas = new Map(), toque = matchMedia('(pointer: coarse)').matches;
 
 const eu = { x: 0, y: 0, vx: 0, vy: 0, giro: 0, alto: 0, olhar: 0, passo: 0 }; // giro: 0 olha para o fundo da sala
-let sala = null, nome = null, trocando = true, rota = null, aoChegar = null, portaPerto = null, empurrando = 0;
+let oficina = null, sala = null, nome = null, trocando = true, rota = null, aoChegar = null, portaPerto = null, empurrando = 0;
 
 // ---------- salas ----------
 const prontas = new Map(); // já carregadas, para aparecer pelos vãos
@@ -45,7 +46,7 @@ async function irPara(qual, vindoDe = null, aoAndar) {
 /** Faz de s a sala atual. */
 function ocupar(s, qual) {
   if (sala && sala !== s) sala.grupo.removeFromParent(); sala = s; nome = qual; tornarAtual(s); palco.scene.add(s.grupo); portaPerto = null; aviso.hidden = true;
-  $('#lugar').textContent = LUGARES[qual].nome; for (const b of menu.querySelectorAll('[data-sala]')) b.toggleAttribute('aria-current', b.dataset.sala === qual);
+  oficina.entrar(s); $('#lugar').textContent = LUGARES[qual].nome; for (const b of menu.querySelectorAll('[data-sala]')) b.toggleAttribute('aria-current', b.dataset.sala === qual);
   history.replaceState(null, '', qual === INICIO ? location.pathname + location.search : '#' + qual);
 }
 /** Passou por um vão aberto: continua andando na sala vizinha, sem cortina. */
@@ -73,7 +74,7 @@ function contornar(chao, dx, dy) {
 
 function quadro(dt, t) {
   if (!sala) return; for (const [, s] of prontas) if (s.grupo.parent) { s.viver?.(dt, calmo()); for (const m of s.materiais) if (m.name === 'Luzinha' && m.userData.brilho) m.emissiveIntensity = m.userData.brilho * (calmo() ? 1 : .82 + .18 * Math.sin(t * 2.2)); }
-  if (trocando) return;
+  if (trocando) return; if (oficina.ativa) return oficina.quadro();
   const tem = (a) => [...teclas].some((k) => ANDA[k] === a), chao = sala.chao;
   eu.giro += ((tem('gira-d') ? 1 : 0) - (tem('gira-e') ? 1 : 0)) * dt * 1.9;
   let fr = (tem('frente') ? 1 : 0) - (tem('tras') ? 1 : 0) - alavanca.y, la = (tem('dir') ? 1 : 0) - (tem('esq') ? 1 : 0) + alavanca.x, vel = tem('corre') ? CORRER : ANDAR, qx = 0, qy = 0;
@@ -119,8 +120,8 @@ function mirar(e) {
   if (alvo) return alvo; const cx = dx > 0 ? (x1 - ox) / dx : dx < 0 ? (x0 - ox) / dx : Infinity, cy = dy > 0 ? (y1 - oy) / dy : dy < 0 ? (y0 - oy) / dy : Infinity, parede = Math.min(cx, cy), k = Math.min(parede, piso), x = ox + dx * k, y = oy + dy * k;
   return { x, y, piso: piso < parede };
 }
-tela.addEventListener('pointerdown', (e) => { if (trocando || arrasto) return; arrasto = { id: e.pointerId, x: e.clientX, y: e.clientY, andou: 0 }; tela.setPointerCapture(e.pointerId); fecharMenu(); });
-tela.addEventListener('pointermove', (e) => {
+tela.addEventListener('pointerdown', (e) => { if (trocando || arrasto || oficina.ativa) return; arrasto = { id: e.pointerId, x: e.clientX, y: e.clientY, andou: 0 }; tela.setPointerCapture(e.pointerId); fecharMenu(); });
+tela.addEventListener('pointermove', (e) => { if (oficina.ativa) return;
   if (arrasto?.id === e.pointerId) {
     const dx = e.clientX - arrasto.x, dy = e.clientY - arrasto.y; arrasto.x = e.clientX; arrasto.y = e.clientY; arrasto.andou += Math.abs(dx) + Math.abs(dy); if (arrasto.andou < 6) return;
     const s = e.pointerType === 'touch' ? .0052 : .0036; eu.giro -= dx * s; eu.olhar = limitar(eu.olhar + dy * s * .8, -1.1, 1.0); tela.style.cursor = 'grabbing'; esconderDica();
@@ -133,6 +134,7 @@ const soltar = (e, clicou) => {
 tela.addEventListener('pointerup', (e) => soltar(e, true)); tela.addEventListener('pointercancel', (e) => soltar(e, false));
 
 addEventListener('keydown', (e) => {
+  if (oficina?.ativa) { if (!/^(INPUT)$/.test(document.activeElement?.tagName) && oficina.tecla(e)) e.preventDefault(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'Escape') return fecharMenu();
   if (/^(INPUT|BUTTON)$/.test(document.activeElement?.tagName) && (e.code === 'Enter' || e.code === 'Space' || !menu.hidden || document.activeElement.type === 'range')) return;
   if ((e.code === 'KeyE' || e.code === 'Enter') && portaPerto && !trocando) return atravessar(portaPerto);
@@ -160,8 +162,10 @@ aviso.onclick = () => { aviso.blur(); if (portaPerto && !trocando) atravessar(po
 // ---------- começo ----------
 if (!palco) { veu.dataset.texto = 'Este aparelho não conseguiu abrir o escritório em 3D.'; barra.hidden = true; } else {
   const sol = new THREE.DirectionalLight('#fff8ee', 1.7); sol.position.set(3, 4, -1); palco.scene.add(marca, new THREE.HemisphereLight('#ffffff', '#d9c2a6', 1.6), sol); // as lâmpadas só valem para o trenzinho
+  oficina = criarOficina({ palco, avisar, calmo, som: (n) => som.efeito(n), aoAbrir() { parar(); fecharMenu(); teclas.clear(); alavanca.x = alavanca.y = 0; eu.vx = eu.vy = 0; aviso.hidden = true; portaPerto = null; },
+    aoFechar() { const L = LUGARES[nome]; sala.grupo.updateMatrixWorld(true); sala.chao = mapearChao(sala.solido, L.limites, L.inicio, vaosDe(L)); [eu.x, eu.y] = sala.chao.perto(eu.x, eu.y); esconderDica(); enquadrar(); } }); // os móveis mudaram: refaz o mapa do chão
   palco.aoQuadro(quadro); som.preparar(); montarControleSom();
-  if (new URLSearchParams(location.search).has('depurar')) Object.assign(window, { __p: { palco, eu, irPara, andarAte, LUGARES, get sala() { return sala; }, get nome() { return nome; }, get trocando() { return trocando; }, quadro } }); // só para testes
+  if (new URLSearchParams(location.search).has('depurar')) Object.assign(window, { __p: { palco, eu, irPara, andarAte, LUGARES, get sala() { return sala; }, get nome() { return nome; }, get trocando() { return trocando; }, quadro, oficina } }); // só para testes
   const pedida = location.hash.slice(1), primeira = Object.hasOwn(LUGARES, pedida) ? pedida : INICIO;
   irPara(primeira, null, (k) => { barra.firstElementChild.style.width = Math.round(k * 100) + '%'; }).then(() => { barra.hidden = true; document.body.classList.add('pronto'); avisar(toque ? 'Use a alavanca para andar e arraste para olhar em volta.' : 'Arraste para olhar. Clique no chão ou use W A S D para andar.'); avisar.t && clearTimeout(avisar.t); avisar.t = setTimeout(esconderDica, 12000); })
     .catch(() => { barra.hidden = true; veu.dataset.texto = 'Não foi possível carregar o escritório. Confira a internet e recarregue a página.'; });
