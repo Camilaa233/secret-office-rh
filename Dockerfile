@@ -1,5 +1,4 @@
-# The Secret Office — amigo secreto do RH (Dona Deôla). Precisa de DATABASE_URL (a plataforma injeta) e CODIGO_ADMIN.
-# As tabelas so_* são criadas sozinhas na primeira subida.
+# Passeio 3D pelo escritório da Dona Deôla.
 FROM node:22-bookworm-slim
 WORKDIR /app
 ENV TZ=America/Sao_Paulo NODE_ENV=production PORT=3000

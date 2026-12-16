@@ -1,4 +1,4 @@
-// Som do The Secret Office: trilha natalina contínua (componente global, nunca reinicia entre telas)
+// Som do escritório: trilha natalina contínua (nunca reinicia entre salas)
 // e efeitos delicados. A trilha começa na primeira interação, com volume inicial de 12%.
 import { gerarTrilha } from './trilha.js';
 
@@ -17,7 +17,7 @@ function contexto() {
   if (ctx) return ctx;
   try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; }
   mestre = ctx.createGain(); mestre.gain.value = volume; mestre.connect(ctx.destination);
-  // música: volume escolhido → abafamento (sorteio) → entrada/saída suave → alto-falante
+  // música: volume escolhido → entrada/saída suave → alto-falante
   musica = ctx.createGain(); musica.gain.value = pref.vol; abafar = ctx.createGain(); fade = ctx.createGain(); fade.gain.value = 0;
   musica.connect(abafar); abafar.connect(fade); fade.connect(ctx.destination);
   return ctx;
@@ -73,19 +73,6 @@ export const som = {
     pref.mudo = !pref.mudo; salvar(); liberar();
     if (ctx) { if (pref.mudo) silenciarTrilha(); else { clearTimeout(parar); if (fonte) rampa(fade.gain, audivel() ? 1 : 0, 1.5); else tocarTrilha(); } }
     avisarMudanca(); return !pref.mudo;
-  },
-  /** Abaixa a música durante a revelação do sorteio e devolve devagar depois. */
-  abaixarMusica(sim) { if (abafar) rampa(abafar.gain, sim ? 0.22 : 1, sim ? 1.2 : 3); },
-  /** Troca para a preferência sonora guardada da pessoa que entrou (neste aparelho). */
-  usuario(id) {
-    const k = 'so_som_' + id; if (k === chave) return; chave = k;
-    const p = lerPref(k);
-    if (!p) { salvar(); return; }
-    const antes = pref.mudo; pref = p;
-    if (musica) rampa(musica.gain, p.vol, 0.5);
-    if (ctx && p.mudo && !antes) silenciarTrilha();
-    else if (ctx && !p.mudo && antes) { clearTimeout(parar); if (fonte) rampa(fade.gain, audivel() ? 1 : 0, 1.5); else tocarTrilha(); }
-    avisarMudanca();
   },
   efeito(nome) {
     if (volume <= 0 || !contexto() || ctx.state !== 'running') return; const t = ctx.currentTime;

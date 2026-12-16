@@ -1,36 +1,26 @@
-# The Secret Office — RH Christmas Experience 2026
+# Escritório Dona Deôla em 3D
 
-Amigo secreto do RH do Grupo Dona Deôla: escritório 3D, personagem personalizável, curiosidades, sugestões de presentes, sorteio seguro, correio anônimo e área da organização.
+Passeio livre, em primeira pessoa, pelo escritório: oito salas ligadas por portas, com decoração de Natal, sem pessoas e sem login. É a base para o próximo projeto.
+
+## Como andar
+- Computador: W A S D ou setas, Shift para ir mais rápido, arrastar para olhar, clicar no chão para ir até lá. Porta: clicar, andar contra ela ou apertar E.
+- Celular: alavanca para andar, arrastar para olhar, tocar no chão ou na porta.
+- O botão com o nome da sala abre a lista e leva direto a qualquer uma. `#copa`, `#lab` etc. no endereço abrem a sala.
 
 ## Como funciona
-- `servidor.js`: servidor Node (sem framework). Entrega o site e a API. Todas as regras de segurança ficam aqui.
-- `sorteio.js`: algoritmo do sorteio (aleatoriedade segura, sem auto-sorteio, com restrições opcionais).
-- `banco/`: criação das tabelas `so_*` (aplicada sozinha quando o site sobe).
-- `public/`: o site. `js/app.js` (telas e fluxo) e `js/v7/` (tudo o que é 3D): `sala.js` carrega os modelos, `boneco.js` monta e anima as pessoas, `materiais.js` pinta tecido, pele e cabelo, `escritorio.js` cuida do escritório vivo e `cenarios.js` do camarim e da sala do sorteio.
-- `js/salas.js` e `js/v7/ambientes.js`: a gincana. Sete salas além do RH, cada uma com uma missão, mapa do escritório, passaporte de selos e caça aos croissants dourados. O progresso fica no navegador, separado por pessoa; presentes, curiosidades, segredo e cartas continuam no banco, sem mudança de tabelas.
-- `arte3d/`: scripts do Blender que geram os modelos de `public/assets/v7/`.
-- `testes/`: testes do sorteio e da segurança. Rodar com `DATABASE_URL=... CODIGO_ADMIN=... npm test` (usa um banco de teste; apaga as tabelas `so_*`).
+- `servidor.js`: entrega a página e os arquivos. Não usa o banco de dados (a opção continua ligada em `deploy.json` para o próximo projeto) e só depende do three.js.
+- `public/js/passeio.js`: câmera, caminhada, portas e painel.
+- `public/js/lugares.js`: nome, limites, ponto inicial e portas de cada sala.
+- `public/js/chao.js`: descobre sozinho, a partir do modelo 3D, onde dá para pisar, e calcula caminhos.
+- `public/js/v7/sala.js`: carrega os modelos com a luz já calculada. `v7/rh.js`: trem, relógio e luzes do RH.
+- `public/js/palco.js`: renderizador e nitidez adaptativa. `audio.js` e `trilha.js`: música.
+- `arte3d/`: scripts do Blender e de empacotamento que geram `public/assets/v7/`.
+- `?depurar=1` no endereço expõe `window.__p` para testes.
 
-## Personagens e escritório
+Ao trocar um modelo ou imagem de `public/assets/v7/`, mude o `?r=` em `public/js/v7/config.js` (o navegador guarda esses arquivos por 7 dias).
 
-- Os sete personagens oficiais do RH (Márcia, Diego, Camila, Débora, João, Samyra e Wérica) são modelos 3D próprios, feitos no Blender a partir da referência de cada um, e sempre aparecem no escritório. Quem tem login usa o visual que montou no camarim.
-- Cada um tem o seu lugar no escritório e uma rotina própria (prancheta, café, notebook, uniformes, sistemas, currículos, benefícios).
-- Modos: festa, café, surpresa, fofoca, selfie (foto coletiva), descanso (depois de 90 s sem mexer) e visita.
-- Interações entre colegas (coração, presente, recado, dança, foto, brincadeira) ficam salvas em `so_interacao` e chegam para a outra pessoa na próxima atualização (a cada 25 s).
-- Visual com o design system Dona Deôla: fontes VTC Marsha e Wigrum, cores marrom, laranja, bege e creme, e o emblema no avental.
+## Versão anterior
+O amigo secreto completo (pessoas, login, sorteio) está guardado na marca `amigo-secreto-v9` do Git.
 
-## Escritório e cenas 3D
-
-- O escritório segue as fotos reais: corredor central, mesas brancas dos dois lados, persianas, quadro, armários e mesa da entrada, com decoração de Natal.
-- Os objetos clicáveis brilham ao passar o mouse. O trenzinho roda em volta da árvore (clique para apitar).
-- Na revelação do amigo secreto, o laço afrouxa e a tampa da caixa abre em dobradiça.
-- Lista de modelos, origem e licenças em `ATIVOS.md`.
-
-## Variáveis
-- `DATABASE_URL`: banco PostgreSQL (injetada pela plataforma).
-- `CODIGO_ADMIN`: código usado uma única vez para criar a conta da organização.
-
-## Ativos 3D e créditos
-- Modelos, texturas e licenças: `ATIVOS.md`.
-- Tipografia: Fraunces e Nunito (SIL Open Font License). Música: arranjo próprio de "Jingle Bells" / "Bate o sino pequenino" (James Lord Pierpont, 1857, domínio público), com piano, caixinha de música, sinos, cordas e guizos sintetizados no navegador (`js/trilha.js`) e gravados uma vez num buffer em loop sem emenda. Nenhuma gravação de terceiros é usada.
-- Neve: `js/neve.js` (camada global, nunca reinicia entre telas).
+## Créditos
+Modelos, texturas e licenças: `ATIVOS.md`. Música: arranjo próprio de "Jingle Bells" (James Lord Pierpont, 1857, domínio público), sintetizado no navegador.

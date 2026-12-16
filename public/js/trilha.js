@@ -1,4 +1,4 @@
-// Trilha sonora própria do The Secret Office: arranjo instrumental de "Jingle Bells"
+// Trilha sonora própria do escritório: arranjo instrumental de "Jingle Bells"
 // (James Lord Pierpont, 1857, domínio público), conhecida no Brasil como "Bate o sino pequenino".
 // Piano, caixinha de música, sinos, cordas e guizos são sintetizados aqui e gravados uma única vez
 // num buffer de áudio. O fim é dobrado sobre o começo, então o loop não tem emenda audível.

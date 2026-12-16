@@ -1,0 +1,60 @@
+@font-face{font-family:"VTC Marsha";src:url(/fontes/VTCMarsha-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Wigrum;src:url(/fontes/Wigrum-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Wigrum;src:url(/fontes/Wigrum-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+:root{--laranja:#f07d32;--marrom:#643719;--cafe:#3a1e0b;--creme:#f5ebdd;--titulo:"VTC Marsha","Arial Black",sans-serif;--texto:Wigrum,"Helvetica Neue",Arial,sans-serif;--margem:max(16px,env(safe-area-inset-left));--topo:max(14px,env(safe-area-inset-top));--base:max(16px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1a10;color:var(--cafe);font:500 16px/1.3 var(--texto);-webkit-font-smoothing:antialiased;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--laranja);outline-offset:2px}
+#palco{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:grab}
+
+/* nome da sala e lista de salas */
+#topo{position:fixed;z-index:5;top:var(--topo);left:var(--margem);display:grid;gap:8px;justify-items:start;max-width:calc(100vw - 32px)}
+#abrir-menu{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 16px 6px 8px;border:0;border-radius:14px;background:rgba(245,235,221,.95);box-shadow:0 4px 14px rgba(40,25,15,.3)}
+#abrir-menu img{width:36px;height:36px}
+#lugar{font-family:var(--titulo);font-weight:700;text-transform:uppercase;font-size:1.05rem;color:var(--marrom)}
+#abrir-menu svg{width:14px;height:14px;fill:none;stroke:var(--marrom);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+#abrir-menu[aria-expanded=true] svg{transform:rotate(180deg)}
+#menu{display:grid;min-width:230px;padding:6px;border-radius:14px;background:rgba(245,235,221,.97);box-shadow:0 8px 24px rgba(40,25,15,.35);max-height:calc(100vh - 100px);overflow:auto}
+#menu button{min-height:44px;padding:8px 14px;border:0;border-radius:9px;background:none;text-align:left;font-weight:500}
+#menu button:hover{background:#e9d8be}
+#menu button[aria-current]{background:var(--marrom);color:#fffcf8;font-weight:700}
+
+/* porta por perto */
+#porta{position:fixed;z-index:4;left:50%;bottom:calc(var(--base) + 8px);transform:translateX(-50%);min-height:50px;padding:10px 24px;border:0;border-radius:999px;background:var(--laranja);color:var(--cafe);box-shadow:0 6px 18px rgba(40,25,15,.4);white-space:nowrap;animation:surgir .2s ease-out}
+#porta kbd{display:inline-grid;place-items:center;width:24px;height:24px;margin-left:10px;border-radius:6px;background:rgba(58,30,11,.16);font:700 .8rem var(--texto)}
+@keyframes surgir{from{opacity:0;transform:translate(-50%,8px)}}
+#dica{position:fixed;z-index:3;left:50%;bottom:calc(var(--base) + 72px);transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:12px;background:rgba(42,26,16,.82);color:#fffcf8;text-align:center;pointer-events:none;transition:opacity .5s}
+#dica.some{opacity:0}
+
+/* alavanca de andar no toque */
+#manche{position:fixed;z-index:4;left:calc(var(--margem) + 8px);bottom:calc(var(--base) + 10px);width:118px;height:118px;border-radius:50%;background:rgba(245,235,221,.32);border:2px solid rgba(255,252,248,.65);touch-action:none;display:grid;place-items:center}
+#manche span{width:50px;height:50px;border-radius:50%;background:rgba(255,252,248,.95);box-shadow:0 3px 10px rgba(40,25,15,.4);pointer-events:none}
+
+/* carregamento e troca de sala */
+#veu{position:fixed;inset:0;z-index:10;display:grid;place-content:center;justify-items:center;gap:18px;background:#2a1a10;color:var(--creme);opacity:0;pointer-events:none;transition:opacity .25s;text-align:center;padding:24px}
+#veu.fechado{opacity:1;pointer-events:auto}
+#veu::after{content:attr(data-texto);font-weight:700;min-height:1.3em}
+#veu img{width:84px;height:84px}
+#barra{width:min(240px,60vw);height:6px;border-radius:3px;background:rgba(245,235,221,.2);overflow:hidden}
+#barra i{display:block;width:0;height:100%;background:var(--laranja);transition:width .3s}
+.pronto #veu img{display:none}
+
+/* música */
+.so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.som-global{position:fixed;z-index:5;right:max(16px,env(safe-area-inset-right));top:var(--topo);display:flex;align-items:center;height:48px;border-radius:999px;background:rgba(245,235,221,.95);box-shadow:0 4px 14px rgba(40,25,15,.3);color:var(--marrom)}
+.som-botao{width:48px;height:48px;border:0;padding:0;background:none;border-radius:50%;display:grid;place-items:center}
+.som-barras{display:flex;align-items:flex-end;gap:2.5px;height:16px}
+.som-barras i{display:block;width:3px;height:6px;border-radius:2px;background:currentColor}
+.som-global.tocando .som-barras i{animation:equalizar 1.3s ease-in-out infinite}
+.som-global.tocando .som-barras i:nth-child(2){animation-delay:-.45s}.som-global.tocando .som-barras i:nth-child(3){animation-delay:-.9s}.som-global.tocando .som-barras i:nth-child(4){animation-delay:-.2s}
+@keyframes equalizar{0%,100%{height:5px}50%{height:15px}}
+.som-mudo{display:none;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.som-global.mudo .som-barras{display:none}.som-global.mudo .som-mudo{display:block}
+.som-faixa{display:flex;align-items:center;width:0;opacity:0;overflow:hidden;transition:width .3s,opacity .2s}
+.som-faixa input{width:90px;margin:0 14px 0 2px;accent-color:var(--laranja)}
+.som-global:hover .som-faixa,.som-global:focus-within .som-faixa,.som-global[data-aberto=true] .som-faixa{width:106px;opacity:1}
+
+@media(pointer:coarse){#porta kbd{display:none}#porta{bottom:calc(var(--base) + 150px)}#dica{bottom:calc(var(--base) + 214px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

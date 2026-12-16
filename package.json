@@ -1,20 +1,14 @@
 {
-  "name": "secret-office",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "escritorio-dona-deola",
+  "version": "2.0.0",
+  "description": "Passeio 3D pelo escritório da Dona Deôla",
+  "main": "servidor.js",
+  "type": "module",
   "scripts": {
-    "start": "node servidor.js",
-    "test": "node --test testes/api.test.mjs"
+    "start": "node servidor.js"
   },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
   "dependencies": {
-    "@fontsource/fraunces": "^5.3.2",
-    "@fontsource/nunito": "^5.3.1",
-    "pg": "^8.23.1",
     "three": "^0.187.0"
-  },
-  "type": "module"
+  }
 }
