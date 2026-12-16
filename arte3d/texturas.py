@@ -6,7 +6,7 @@ S = sys.argv[1]; T = 'arte3d/tex/'
 for n in ('VTCMarsha-Bold', 'Wigrum-Bold', 'Wigrum-Medium'): f = TTFont(f'public/fontes/{n}.woff2'); f.flavor = None; f.save(f'{S}/fontes/{n}.ttf')
 F = lambda n, t: ImageFont.truetype(f'{S}/fontes/{n}.ttf', t)
 def centro(d, y, t, f, c, W): b = d.textbbox((0, 0), t, font=f); d.text(((W - b[2] - b[0]) / 2, y), t, font=f, fill=c)
-placas = [('Sala de', 'Treinamento'), ('Lab de Pessoas', 'Oficina do Noel'), ('Sala', 'Reservada'), ('Copa', 'Cafezinho'), ('RH e', 'Administrativo'), ('Bem-vindo à', 'Recepção')]
+placas = [('Sala de', 'Treinamento'), ('Sala de', 'Reunião'), ('Sala', 'Reservada'), ('Copa', 'Cafezinho'), ('RH e', 'Administrativo'), ('Bem-vindo à', 'Recepção')]
 A = Image.new('RGB', (1024, 768), '#d9651c'); d = ImageDraw.Draw(A)
 for i, (a, b) in enumerate(placas):
     P = Image.new('RGB', (512, 256), '#d9651c'); e = ImageDraw.Draw(P); e.rectangle((10, 10, 501, 245), outline='#f3a36b', width=3); centro(e, 52, a, F('Wigrum-Medium', 42), '#fff3e6', 512)
@@ -74,7 +74,7 @@ def portas(I, d):
     for k in range(24): x, y = k % 4 * 128, k // 4 * 128; c = cs[(k * 7 + k // 4) % 5]; d.rectangle((x + 5, y + 5, x + 122, y + 122), fill=c); d.rectangle((x + 13, y + 13, x + 114, y + 114), outline=(255, 255, 255, 110), width=2); n = [13, 4, 20, 8, 1, 17, 11, 23, 6, 15, 3, 19, 22, 9, 14, 2, 18, 7, 24, 12, 5, 21, 10, 16][k]; f = F('VTCMarsha-Bold', 52); d.text((x + 64, y + 60), str(n), font=f, fill='#4a2a16' if c in ('#d6a64a', '#f1e4cf') else '#fff6ea', anchor='mm')
 tela('advento.jpg', 512, 768, '#5d3220', portas)
 def setas(I, d):
-    for k, t in enumerate(('RECEPÇÃO', 'TREINAMENTO', 'COPA', 'LAB', 'RESERVADA', 'RH')): c = ['#a3242a', '#2f6b45', '#c98f34'][k % 3]; d.rectangle((0, k * 128, 768, k * 128 + 127), fill=c); d.text((384, k * 128 + 62), t, font=F('VTCMarsha-Bold', 74), fill='#fff6ea', anchor='mm')
+    for k, t in enumerate(('RECEPÇÃO', 'TREINAMENTO', 'COPA', 'REUNIÃO', 'RESERVADA', 'RH')): c = ['#a3242a', '#2f6b45', '#c98f34'][k % 3]; d.rectangle((0, k * 128, 768, k * 128 + 127), fill=c); d.text((384, k * 128 + 62), t, font=F('VTCMarsha-Bold', 74), fill='#fff6ea', anchor='mm')
 tela('setas.jpg', 768, 768, '#a3242a', setas)
 def saida(I, d): centro(d, 22, 'SAÍDA', F('Wigrum-Bold', 66), '#ffffff', 256)
 tela('saida.jpg', 256, 110, '#14603c', saida)

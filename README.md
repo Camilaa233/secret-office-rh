@@ -8,7 +8,7 @@ Passeio livre, em primeira pessoa, pelo escritório: oito salas ligadas como no 
 - O botão com o nome da sala abre a lista e leva direto a qualquer uma. `#copa`, `#lab` etc. no endereço abrem a sala.
 
 ## Trajeto
-Rua → recepção (porta de vidro, onde o passeio começa) → RH (porta na parede laranja) → administrativo (aberto) → corredor (aberto) → copa (aberta), treinamento, Lab e sala reservada.
+Rua → recepção (porta de vidro, onde o passeio começa) → RH (porta na parede laranja) → administrativo (aberto) → corredor (aberto) → copa (aberta), treinamento, sala de reunião e sala reservada.
 
 ## Como funciona
 - `servidor.js`: entrega a página e os arquivos. Não usa o banco de dados (a opção continua ligada em `deploy.json` para o próximo projeto) e só depende do three.js.

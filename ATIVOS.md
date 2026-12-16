@@ -6,7 +6,7 @@ Tudo o que aparece em 3D foi refeito no Blender 5.3 pelos scripts de `arte3d/` e
 | --- | --- |
 | `escritorio-v7.glb` | O escritório, medido pelas fotos reais, com a decoração de Natal |
 | `portas-v7.glb`, `trem-v7.glb` | Portas extras (RH e administrativo) e trenzinho, gerados por `arte3d/empacotar/portas.mjs` |
-| `sala-<nome>-v7.glb` | As outras sete salas, mapeadas pelo vídeo do escritório: recepção, corredor, treinamento, copa, reservada, Lab de Pessoas e administrativo. Cada uma é carregada só quando a porta é aberta |
+| `sala-<nome>-v7.glb` | As outras sete salas, mapeadas pelo vídeo do escritório: recepção, corredor, treinamento, copa, reservada, sala de reunião (arquivo `lab`) e administrativo. Cada uma é carregada só quando a porta é aberta |
 | `luz-<nome>-v7.jpg`, `reflexo-<nome>-v7.jpg` | Luz e reflexo de cada sala |
 | `luz-*-v7.jpg`, `reflexo-v7.jpg` | Luz das salas calculada no Cycles e panorama usado nos reflexos |
 
